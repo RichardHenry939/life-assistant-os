@@ -36,6 +36,13 @@ def camp_today(post, today):
     _camp.update(day=today, v=v, t=time.time()); return v
 
 
+def meals_today(post, today):
+    meals = dict(MEALS)
+    if camp_today(post, today): meals['ăn tối'] = DINNER_CAMP
+    if dt.date.fromisoformat(today).weekday() >= 5: meals['ăn sáng'] = BREAKFAST_WEEKEND   # (chủ 07/11) T7, CN nhà không nấu sáng
+    return meals
+
+
 def color_now(post, now):
     """-> (màu, mô tả) của thời điểm now theo luật lớp: xanh biển > vàng > đỏ > tím > trắng."""
     import nap, walk
@@ -67,10 +74,7 @@ def color_now(post, now):
         for a, b in late.prep_spans(ev, today):
             if a[11:16] <= hm < b[11:16]: return 'purple', f'giờ đi học ({a[11:16]}–{b[11:16]})'
     except Exception as e: print('focus_rules late:', e)
-    meals = dict(MEALS)
-    if camp_today(post, today): meals['ăn tối'] = DINNER_CAMP
-    if dt.date.fromisoformat(today).weekday() >= 5: meals['ăn sáng'] = BREAKFAST_WEEKEND   # (chủ 07/11) T7, CN nhà không nấu sáng
-    for k, (a, b) in meals.items():
+    for k, (a, b) in meals_today(post, today).items():
         if a <= hm < b: return 'purple', f'giờ {k} ({a}–{b})'
     return 'white', ''
 
@@ -84,28 +88,7 @@ def walk_red(now):
     except Exception as e: print('focus_rules walk_red:', e); return False
 
 
-EXAM_FOCUS_MIN = 175   # 6 khối 25 phút + 5 lượt nghỉ 5 phút
-EXAM_FOCUS_HOURS = ('06:00', '22:00')
-EXAM_OFF = HERE / 'school' / 'exam_focus_off.json'   # (chủ 06/11) nghỉ tự bật tập trung một ngày
-
-
-def auto_exam(post, notify, now):
-    """(v1.00.65, chủ 05/11) D-2, D-1 trước thi (exam_focus): không có phiên nào thì UC tự bật tập trung, không cần MSSV, cả ngày.
-    Chỉ bật ở trắng / xanh biển; tím, đỏ, vàng thì chờ. Phiên hết giờ / bị vàng kết thúc thì lượt sau tự bật lại."""
-    import exam_focus, wallet
-    if not EXAM_FOCUS_HOURS[0] <= now.strftime('%H:%M') < EXAM_FOCUS_HOURS[1]: return None
-    subj = exam_focus.subject(now.date().isoformat())
-    if not subj: return None
-    try:   # (chủ 06/11) nghỉ ốm / đi khám: school/exam_focus_off.json {"date": "YYYY-MM-DD"} -> hôm đó không tự bật; ngày khác như cũ
-        if json.loads(EXAM_OFF.read_text(encoding='utf-8')).get('date') == now.date().isoformat(): return None
-    except Exception: pass
-    if color_now(post, now)[0] not in ('white', 'blue'): return None
-    with wallet.lock:
-        st = wallet.load()
-        if st.get('active'): return None
-        wallet.start_focus(st, EXAM_FOCUS_MIN, subj, now); wallet.save(st)
-    notify('UC · tự bật tập trung trước thi', f'{subj}. Phiên {EXAM_FOCUS_MIN} phút đã chạy, đã chặn. Giờ ăn / thể dục tự dừng rồi tự tiếp.')
-    return ('auto_start', subj)
+EXAM_OFF = HERE / 'school' / 'exam_focus_off.json'   # (chủ 06/11) nghỉ tự bật một ngày: {"date": "YYYY-MM-DD"} (focus_day đọc). (07/11) auto_exam đã thay bằng focus_day
 
 
 def tick(post, notify, now=None):
@@ -115,6 +98,12 @@ def tick(post, notify, now=None):
     t = (now or dt.datetime.now(TZ)).astimezone(TZ); u = sleep_tonight.lock_until(t)
     if u: wallet._signal(True, u, t)
     return r
+
+
+def _mark_user(a):
+    """Khung đỏ đè lên lúc bạn đang tự dừng: nhớ lại để hết đỏ trả về đúng "bạn tự dừng" (trước đây phiên tự chạy tiếp / chặn rơi)."""
+    import wallet
+    if wallet.by_user(a): a['user_held'] = True
 
 
 def _phase_sync(st, now):
@@ -141,24 +130,31 @@ def _tick(post, notify, now=None):
     - TÍM (giờ ăn, đang đi bộ iCTSV) và ĐỎ (khung thể dục): UC tự tạm dừng (gỡ chặn) và hết màu đó thì TỰ TIẾP TỤC.
     - VÀNG (giờ ngủ đêm / ngủ trưa còn lại): UC KẾT THÚC luôn phiên (chốt phút / khối đã có, không để phiên cũ treo).
     - Xanh biển: chạy tiếp (xanh nõn chuối). Bạn tự bấm dừng thì UC không tự tiếp tục (trừ đỏ / vàng vẫn áp như trên).
-    - Không có phiên nào + ngày trước thi: tự bật (auto_exam)."""
-    import wallet
+    - Ngày tập trung (focus_day): phiên ra khỏi khung học thì chốt; không có phiên nào thì tới khung tự mở, D-2 / D-1 trước thi tự kích hoạt."""
+    import focus_day, wallet
     now = (now or dt.datetime.now(TZ)).astimezone(TZ)
+    focus_day.refresh(post, now)
     with wallet.lock:
         st = wallet.load(); had = st.get('active')
         wallet.view(st, now)   # phiên hết giờ thì chốt ngay, không chờ có tab mở (nếu không ngày trước thi sẽ kẹt, không tự bật lại được)
+        focus_day.enforce(st, now)
         if had: wallet.save(st)   # (07/11) lưu cả khi phiên còn chạy: view() có thể vừa cộng khối 25 phút vào ví
         a = st.get('active') or {}
         if a.get('type') not in ('focus', 'fun'): a = None
         elif wallet.by_user(a): wallet.hold_signal(st, now)   # bạn tự bấm dừng: gia hạn chặn mỗi phút
         phase_msg = _phase_sync(st, now) if a and a.get('type') == 'focus' and not a.get('paused_at') else None
     if phase_msg: notify(*phase_msg)
-    if a is None: return auto_exam(post, notify, now)
+    if a is None: return focus_day.tick(post, notify, now)
     color, why = color_now(post, now)
     if color == 'yellow':   # giờ ngủ: chốt phiên tập trung (giải trí không đụng tới — giờ ngủ đã có khoá riêng)
         with wallet.lock:
             st = wallet.load(); a = st.get('active') or {}
-            if a.get('type') != 'focus': return None
+            if a.get('type') != 'focus':
+                r = wallet.end_held(st, now, cut='giờ ngủ')   # (07/11) phiên đang giữ trong lúc giải trí: chốt, không treo; giải trí vẫn chạy
+                if not r: return None
+                wallet.save(st)
+                notify('UC · đã kết thúc tập trung', f"Đang là {why}. Phiên tập trung đang giữ đã chốt ({r['blocks']} khối).")
+                return ('held_end', why)
             r = wallet.end_focus(st, now, at=now, cut='giờ ngủ'); wallet.save(st)
         notify('UC · đã kết thúc tập trung', f"Đang là {why}. Phiên tập trung kết thúc ({r['blocks']} khối, +{r['reward']} phút ví). Đi ngủ thôi.")
         return ('end', why)
@@ -166,18 +162,28 @@ def _tick(post, notify, now=None):
         with wallet.lock:
             st = wallet.load(); a = st.get('active') or {}
             if color == 'red' and a.get('type') == 'fun':   # (chủ 03/11) khung thể dục: giải trí dừng hẳn
-                spent = wallet.end_fun(st, now)['spent']; wallet.save(st)
+                spent = wallet.end_fun(st, now)['spent']
+                back = st.get('active') or {}
+                if back.get('type') == 'focus':   # phiên đang giữ vừa về: dừng luôn theo khung đỏ, không chờ lượt sau
+                    _mark_user(back); wallet.pause(st, now, forced=why, by='uc'); back['auto'] = color
+                wallet.save(st)
                 notify('UC · đã dừng giải trí', f"Đang là {why}. Phiên giải trí kết thúc, ví chỉ trừ {spent} phút đã dùng. Đi tập thôi.")
                 return ('fun_end', why)
             if a.get('type') != 'focus' or a.get('auto') == color: return None   # không có phiên / đã tự dừng vì đúng màu này
             if a.get('paused_at') and wallet.by_user(a) and color == 'purple': return None   # bạn đang tự dừng: giờ ăn không đụng tới
+            _mark_user(a)
             wallet.pause(st, now, forced=why, by='uc'); st['active']['auto'] = color; wallet.save(st)
         notify('UC · đã tạm dừng tập trung', f"Đang là {why}. Phiên tập trung tạm dừng, đã gỡ chặn. Hết giờ này UC tự tiếp tục.")
         return ('pause', why)
     with wallet.lock:   # hết tím / đỏ: tự tiếp tục phiên UC đã tự dừng
         st = wallet.load(); a = st.get('active') or {}
         if a.get('type') == 'focus' and a.get('paused_at') and a.get('auto') in ('red', 'purple') and not wallet.by_user(a):
-            was = a['auto']; wallet.resume(st, now); wallet.save(st)
+            was = a['auto']
+            if a.pop('user_held', None):   # (07/11, lỗi chủ báo) bạn đã tự dừng trước khung đỏ: hết đỏ về đúng "bạn tự dừng", chặn lại; không tự tiếp, không để mở
+                a.pop('auto', None); a.pop('forced', None); a['paused_by'] = 'user'; wallet.hold_signal(st, now); wallet.save(st)
+                notify('UC · hết khung thể dục', 'Phiên vẫn đang do bạn tự dừng, đã chặn lại.')
+                return ('hold', was)
+            wallet.resume(st, now); wallet.save(st)
         else:
             if a.get('type') == 'focus' and a.get('paused_at') and not wallet.by_user(a): wallet._signal(False, None, now)   # UC dừng kiểu cũ: giữ gỡ chặn
             return None

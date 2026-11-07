@@ -28,7 +28,7 @@ body { background: #8fb3c4 url(/widget/bg.jpg) center / cover no-repeat; font-fa
 .clock svg { width: 100%; height: 100%; display: block; }
 .face { fill: rgba(255,255,255,.72); stroke: var(--ink); stroke-width: 2.5; }
 .now-t { margin: 0 0 .7em; color: var(--ink-2); font-weight: 600; } .now-t .dig { font-size: 2em; font-weight: 800; color: var(--ink); letter-spacing: .01em; margin-right: .2em; }
-.waste { fill: var(--waste); opacity: .62; } .lf { fill: #8e44ad; opacity: .6; } .rd { fill: #d62828; opacity: .75; } .cl { fill: var(--cls); opacity: .75; } .fz { fill: var(--focus); opacity: .85; } .lm { fill: #9acd32; opacity: .9; } .slp { fill: var(--sleep); opacity: .55; }
+.waste { fill: var(--waste); opacity: .62; } .lf { fill: #8e44ad; opacity: .6; } .rd { fill: #d62828; opacity: .75; } .cl { fill: var(--cls); opacity: .75; } .fz { fill: var(--focus); opacity: .85; } .pl { fill: var(--focus); opacity: .38; } .pf { fill: #e0a100; opacity: .28; } .lm { fill: #9acd32; opacity: .9; } .slp { fill: var(--sleep); opacity: .55; }
 .tk { stroke: var(--ink-2); stroke-width: 1; } .tk.h { stroke: var(--ink); stroke-width: 2.2; }
 .num { font-size: 11px; font-weight: 700; fill: var(--ink); text-anchor: middle; dominant-baseline: central; } .num.k { font-size: 14px; }
 .hh { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; } .mm { stroke: var(--ink); stroke-width: 3; stroke-linecap: round; }
@@ -100,7 +100,7 @@ const hm2h = s => +s.slice(0, 2) + +s.slice(3, 5) / 60, meals =camp => [[6.5, [6
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const p2 = n => String(n).padStart(2, '0');
 const vn = ms => new Date(ms + TZ), vnDay = ms => vn(ms).toISOString().slice(0, 10), vnHM = ms => { const v = vn(ms); return p2(v.getUTCHours()) + ':' + p2(v.getUTCMinutes()); };
-let EV = [], SP = { spans: [], live: false }, RUNS = [], MON = 1, OFF = false;
+let EV = [], SP = { spans: [], live: false, plan: [], fun: [] }, RUNS = [], MON = 1, OFF = false;
 
 // ---- dữ liệu (đọc lại định kỳ; UC tắt thì giữ số lần cuối) ----
 async function j(u) { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); }
@@ -110,7 +110,7 @@ async function loadDl() { try { const t = await j('/api/today'); DL = (t.deadlin
 async function loadEv() { try { const t = await j('/api/timetable/all'); EV = (t && t.events) || []; REV = (t && t.review) || []; if (t && t.nap && Array.isArray(t.nap.spans)) NAP_SPANS = t.nap.spans; OFF = false; } catch (e) { OFF = true; } render(); }
 let FOCUSING = false;   // (07/11) đang có phiên tập trung
 let BAL = null, STEP = null;   // (03/11) số dư ví + bước hôm nay cho dải tóm tắt
-async function loadSp() { try { const w = await j('/api/wallet'); const a = w.active; SP = { spans: w.spans || [], live: !!(a && a.type === 'focus' && !a.paused_at) }; BAL = w.balance;
+async function loadSp() { try { const w = await j('/api/wallet'); const a = w.active; const fd = w.focus_day || {}; SP = { spans: w.spans || [], live: !!(a && a.type === 'focus' && !a.paused_at), plan: fd.on ? fd.study || [] : [], fun: fd.on ? fd.fun || [] : [] }; BAL = w.balance;
   const fz = !!(a && a.type === 'focus' && !a.paused_at); if (fz !== FOCUSING) { FOCUSING = fz; layout(); } } catch (e) {} }   // (chủ 07/11) đang tập trung (không tạm dừng, như desktop_icons) -> bố cục to
 let RED = null, REDS = [];   // thể dục = đỏ (khung đi bộ UC xếp, chưa bị AI xoá)
 async function loadWalk() { try { const w = await j('/api/walk'); RUNS = ((w.app || {})[w.today] || {}).runs || []; RED = w.red && w.slot && w.slot.start ? w.slot : null;
@@ -190,7 +190,7 @@ const arc = (d0, d1, r) => { const [x0, y0] = P(d0, r), [x1, y1] = P(d1, r); ret
   let t = '';
   for (let i = 0; i < 96; i++) { const h = i % 4 === 0, [x0, y0] = P(i * 3.75, h ? 82 : 87), [x1, y1] = P(i * 3.75, 92); t += '<line class="tk' + (h ? ' h' : '') + '" x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y1 + '"/>'; }
   for (let h = 0; h < 24; h++) { const [x, y] = P(h * 15, 71); t += '<text class="num' + (h % 6 === 0 ? ' k' : '') + '" x="' + x + '" y="' + y + '">' + h + '</text>'; }
-  $('#clk').innerHTML = '<svg viewBox="0 0 200 200" role="img" aria-label="Đồng hồ 24 giờ"><circle class="face" cx="100" cy="100" r="96"/><path class="waste"/><g class="life"></g><g class="fzs"></g><g class="naps"></g>' +
+  $('#clk').innerHTML = '<svg viewBox="0 0 200 200" role="img" aria-label="Đồng hồ 24 giờ"><circle class="face" cx="100" cy="100" r="96"/><path class="waste"/><g class="plans"></g><g class="life"></g><g class="fzs"></g><g class="naps"></g>' +
     '<path class="slp" d="' + arc(SLEEP_H * 15, 360 + WAKE_H * 15, 94) + '"/><g class="reds"></g><g class="cls"></g><g class="lim"></g>' + t +   // lớp = luật tranh chấp (giống ui/index.html)
     '<line class="hh" x1="100" y1="100" x2="100" y2="48"/><line class="mm" x1="100" y1="100" x2="100" y2="24"/><line class="ss" x1="100" y1="112" x2="100" y2="16"/><circle class="hub" cx="100" cy="100" r="4"/></svg>';
 })();
@@ -213,6 +213,9 @@ function tick() {
   svg.querySelector('.cls').innerHTML = paths(cls, 'cl');
   const fz = SP.spans.map((x, i) => [Date.parse(x[0]), SP.live && i === SP.spans.length - 1 ? now : Date.parse(x[1])]);
   svg.querySelector('.fzs').innerHTML = paths(fz, 'fz');
+  // (chủ 07/11) ngày tập trung: khung học tô xanh định sẵn, chỉ phần chưa tới (giống ui/index.html)
+  const fut = (sp, c) => sp.map(x => { const a = Math.max(hm2h(x[0]) * 15, d), b = hm2h(x[1]) * 15; return b - a > .05 ? '<path class="' + c + '" d="' + arc(a, b, 94) + '"/>' : ''; }).join('');
+  svg.querySelector('.plans').innerHTML = fut(SP.plan, 'pl') + fut(SP.fun, 'pf');
   // (v1.00.65) xanh nõn chuối: tập trung trong giờ học, vẽ trên lớp xanh biển (giống ui/index.html)
   svg.querySelector('.lim').innerHTML = paths(fz.flatMap(f => cls.map(c => [Math.max(f[0], c[0]), Math.min(f[1], c[1])])).filter(x => x[0] < x[1]), 'lm');
   const dg = $('.dig'); if (dg) dg.textContent = p2(h) + ':' + p2(m) + ':' + p2(s);   // HH:MM:SS ở mọi bố cục (chủ, 02/11)

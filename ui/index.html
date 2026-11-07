@@ -1026,6 +1026,7 @@ button.link:hover { text-decoration: underline; }
 .clk24 .c-redp { fill: #d62828; opacity: .75; } .clk24 .c-key .k-red { background: #d62828; opacity: .75; }
 .clk24 .c-life-p { fill: #8e44ad; opacity: .85; } .clk24 .c-key .k-life { background: #8e44ad; opacity: .6; }
 .clk24 .c-fz { fill: var(--green); opacity: .85; }
+.clk24 .c-pl { fill: var(--green); opacity: .38; } .clk24 .c-pf { fill: var(--amber); opacity: .28; }   /* (07/11) ngày tập trung: xanh định sẵn + giải trí, phần chưa tới */
 .clk24 .c-lm, .clk24 .c-key .k-lime { fill: #9acd32; background: #9acd32; }   /* (05/11) xanh nõn chuối: tập trung trong giờ học */
 .clk24 .c-key { flex-wrap: wrap; justify-content: center; }
 .clk24 .c-key .k-waste { background: #2f343b; opacity: .62; } .clk24 .c-key .k-cls { background: #1f6fd1; opacity: .75; }
@@ -1557,6 +1558,7 @@ a.wk:hover { border-color: var(--blue); }
             <p class="wnote">+5 phút cho mỗi khối 25 phút trọn · +15 phút khi hoàn tất một hạn · giải trí trừ theo phút thật, hết số dư thì tự dừng.</p>
           </section>
           <section class="wcard wfocus" id="w-focus" aria-label="Phiên tập trung" aria-live="polite"></section>
+          <section class="wcard" id="w-fday" aria-label="Ngày tập trung"></section>
         </div>
         <div class="calstats" id="w-stats"></div>
         <div id="wal-exams"></div>
@@ -2290,7 +2292,7 @@ function clk24Build(el) {
   el.innerHTML = '<svg viewBox="0 0 200 200" role="img" aria-label="Đồng hồ 24 giờ"><circle class="c-face" cx="100" cy="100" r="96"/>' +
     // (02/11, chủ) thứ tự lớp = luật tranh chấp: xám (không đè ai) < tím (ăn uống, chạy bộ) < xanh lá (tập trung: chỉ đè trắng, đè tím khi bất khả kháng)
     // < vàng (ngủ; ngang tím) < xanh biển (học, ngoại khoá: đè tất cả)
-    '<path class="c-waste"/><g class="c-focus"></g><g class="c-life"></g><g class="c-nap"></g><path class="c-sleep" d="' + arc(SLEEP_H * 15, 360 + WAKE_H * 15, 94) + '"/><g class="c-red"></g><g class="c-cls"></g><g class="c-lime"></g>' + t +
+    '<path class="c-waste"/><g class="c-plan"></g><g class="c-focus"></g><g class="c-life"></g><g class="c-nap"></g><path class="c-sleep" d="' + arc(SLEEP_H * 15, 360 + WAKE_H * 15, 94) + '"/><g class="c-red"></g><g class="c-cls"></g><g class="c-lime"></g>' + t +
     '<line class="c-hh" x1="100" y1="100" x2="100" y2="48"/><line class="c-mm" x1="100" y1="100" x2="100" y2="24"/><line class="c-ss" x1="100" y1="112" x2="100" y2="16"/><circle class="c-hub" cx="100" cy="100" r="4"/></svg>' +
     '<div class="c-side"><div class="c-dig" aria-live="off"></div><p class="c-msg"></p><p class="c-wake" hidden><button class="ghost" data-napwake>☀️ Tôi đã dậy</button> <small>Ngủ đủ 1 chu kỳ rồi thì bấm để kết thúc ngủ trưa</small></p>' +
     '<div class="c-class" hidden><b>🔒 Khoá giờ học</b> <span class="c-class-t"></span><br><small>Mở sớm: nhập MSSV 2 lần</small><br>' +
@@ -2308,12 +2310,13 @@ function clk24Build(el) {
 }
 // (01/11 tối, chủ) tô xanh lá các khoảng đã bật chế độ tập trung hôm nay: đồng hồ vừa nhắc vừa cho thấy mình không lười.
 // Nguồn: /api/wallet -> spans (đã trừ lúc tạm dừng). Đọc lại mỗi 30 giây; phiên đang chạy kéo dài tới bây giờ.
-let CLK_SP = { spans: [], live: false, at: 0 };
+let CLK_SP = { spans: [], live: false, at: 0, plan: [], fun: [] };
 function clk24Spans() {
   if (Date.now() - CLK_SP.at < 30000) return; CLK_SP.at = Date.now();
   fetch('/api/class-lock', { cache: 'no-store' }).then(r => r.json()).then(j => { CLASS_UNTIL = j.until || null; }).catch(() => {});
   fetch('/api/wallet', { cache: 'no-store' }).then(r => r.json()).then(j => {
     const a = j.active; CLK_SP.spans = j.spans || []; CLK_SP.live = !!(a && a.type === 'focus' && !a.paused_at);
+    const fd = j.focus_day || {}; CLK_SP.plan = fd.on ? fd.study || [] : []; CLK_SP.fun = fd.on ? fd.fun || [] : [];
   }).catch(() => {});
 }
 // (02/11, chủ) đồng hồ cả hệ thống tô theo việc đã làm: xám đen = giờ thức đã trôi mà không làm gì (lãng phí),
@@ -2367,6 +2370,9 @@ function clk24Tick() {
     el.querySelector('.c-cls').innerHTML = paths(busy.cls, 'c-cl');
     const fz = CLK_SP.spans.map((sp, i) => [sp[0], CLK_SP.live && i === CLK_SP.spans.length - 1 ? nowMs : sp[1]]);
     el.querySelector('.c-focus').innerHTML = paths(fz, 'c-fz');
+    // (chủ 07/11) ngày tập trung: khung học tô xanh định sẵn, chỉ phần CHƯA tới (phần đã qua theo sự thật: có phiên thì xanh đậm, không thì xám)
+    const fut = (sp, c) => sp.map(x => { const d0 = Math.max(hm2h(x[0]) * 15, d), d1 = hm2h(x[1]) * 15; return d1 - d0 > .05 ? '<path class="' + c + '" d="' + el._arc(d0, d1, 94) + '"/>' : ''; }).join('');
+    el.querySelector('.c-plan').innerHTML = fut(CLK_SP.plan, 'c-pl') + fut(CLK_SP.fun, 'c-pf');
     // (chủ 05/11) xanh nõn chuối = tập trung trong giờ học / ngoại khoá (giao của hai lớp), đè lên xanh biển
     el.querySelector('.c-lime').innerHTML = paths(fz.flatMap(f => busy.cls.map(c => [Math.max(+f[0] || Date.parse(f[0]), c[0]), Math.min(+f[1] || Date.parse(f[1]), c[1])]))
       .filter(x => x[1] > x[0]), 'c-lm');
@@ -3351,18 +3357,22 @@ function renderWallet() {
   $('#w-bal-sub').textContent = a && a.type === 'fun' ? 'đang giải trí · còn lại' : 'phút giải trí đang có';
   const fun = $('#w-fun');
   fun.textContent = a && a.type === 'fun' ? 'Dừng giải trí' : 'Bắt đầu giải trí';
-  const examAuto = !!(a && a.type === 'focus' && /^Ôn thi: /.test(a.subject || ''));   // (06/11, chủ) phiên UC tự bật trước thi: dừng được để giải trí (máy chủ kiểm lại)
   const need = !(a && a.type === 'fun') ? (WAL.fun_need || 0) : 0;   // (07/11) luật tích luỹ: lần sau cần thêm 1/2 số phút lần trước
-  fun.disabled = !!(a && a.type === 'focus' && !examAuto) || WAL.balance <= 0 && !(a && a.type === 'fun') || need > 0;
+  fun.disabled = WAL.balance <= 0 && !(a && a.type === 'fun') || need > 0;   // (chủ 07/11) giải trí chỉ tạm dừng phiên tập trung, không kết thúc: mọi phiên đều dùng được
   if (need > 0) fun.textContent = 'Tích luỹ thêm ' + need + ' phút';
   fun.title = need > 0 ? 'Lần giải trí trước dùng nhiều: tập trung thêm ' + need + ' phút mới mở lần mới (luật: cần 1/2 số phút lần trước)'
-    : examAuto ? 'Dừng phiên ôn thi tự bật để giải trí, tối đa 20 phút; hết giờ UC tự bật tập trung lại' : 'Mỗi lần tối đa 20 phút';
+    : a && a.type === 'focus' ? 'Tạm dừng phiên tập trung để giải trí, tối đa 20 phút; hết giải trí phiên tự tiếp và chặn lại' : 'Mỗi lần tối đa 20 phút';
+  renderFocusDay();
   const f = $('#w-focus');
   // chỉ vẽ lại thẻ khi trạng thái phiên đổi
-  const key = a && a.type === 'focus' ? [a.id, a.phase, a.index, a.paused, a.blocks_done].join('|') : 'idle';
+  const key = a && a.type === 'focus' ? [a.id, a.phase, a.index, a.paused, a.blocks_done].join('|') : WAL.held ? 'held' : 'idle';
   if (f.dataset.key === key && f.firstChild) { soundSync(false); return renderWalletStats(S); }
   f.dataset.key = key;
-  if (!a || a.type !== 'focus') {
+  if (WAL.held) {
+    f.innerHTML = '<h2>Phiên tập trung đang giữ</h2>' + (WAL.held.subject ? '<p class="wnote">' + esc(WAL.held.subject) + '</p>' : '') +
+      '<p class="wnote">Đang giải trí nên đã gỡ chặn, phút này không tính vào tập trung. Hết giải trí (hết giờ hoặc bấm Dừng giải trí) ' +
+      (WAL.held.paused_by === 'fun' ? 'phiên tự tiếp và chặn lại.' : 'phiên về lại trạng thái đang dừng như trước.') + '</p>';
+  } else if (!a || a.type !== 'focus') {
     const sel = (n, v) => '<option value="' + v + '"' + (v === 50 ? ' selected' : '') + '>' + n + '</option>';
     const subj = [...new Set([...(DAY && DAY.deadlines || []).filter(x => !x.overdue).map(x => x.name), ...((PRG && PRG.courses) || []).map(c => c.code + ' ' + (c.name || ''))])].slice(0, 40);
     f.innerHTML = '<h2>Phiên tập trung</h2><p class="wnote">Chọn tổng thời gian; UC chia khối 25 phút tập trung + 5 phút nghỉ. <b>Đã bắt đầu thì không huỷ được</b>: phiên tự kết thúc khi hết giờ, trong lúc đó mạng xã hội, trang YouTube và game bị chặn (nhạc YouTube chỉ phát ẩn ngay trong UC).</p>' +
@@ -3392,6 +3402,35 @@ function renderWallet() {
   }
   renderWalletStats(S);
   soundSync(false);
+}
+/* (chủ 07/11) Ngày tập trung: lịch cố định cả ngày. Bấm tay chỉ khi hôm nay trống hẳn; xác nhận ngày + MSSV 2 lần. Số không lưu ở trang, xoá khỏi ô ngay khi gửi. */
+let FDAY = null, fdayAt = 0;
+function fdayLoad() { if (Date.now() - fdayAt < 60000) return; fdayAt = Date.now();
+  fetch('/api/focus-day', { cache: 'no-store' }).then(r => r.json()).then(j => { FDAY = j; renderFocusDay(); }).catch(() => {}); }
+function renderFocusDay() {
+  const el = $('#w-fday'); if (!el) return; fdayLoad();
+  const fd = (WAL && WAL.focus_day) || {}, can = !!(FDAY && FDAY.can), why = (FDAY && FDAY.why) || '';
+  const key = [fd.on, fd.off ? 1 : 0, JSON.stringify(fd.study || []), JSON.stringify(fd.fun || []), can, why].join('|');
+  if (el.dataset.key === key) return; el.dataset.key = key;
+  const sp = a => (a || []).map(x => x[0] + '–' + x[1]).join(', ') || 'không còn';
+  if (fd.on) {
+    el.innerHTML = '<h2>Ngày tập trung · đang bật</h2>' + (fd.subject && fd.subject !== 'Ngày tập trung' ? '<p class="wnote">' + esc(fd.subject) + '</p>' : '') +
+      '<p class="wnote"><b>Học:</b> ' + esc(sp(fd.study)) + ' (25 phút học + 5 phút nghỉ, tự chạy và tự chặn). <b>Giải trí:</b> ' + esc(sp(fd.fun)) + '. Ăn, ngủ trưa, thể dục, buổi học đã được chừa. Ví vẫn dùng được, chỉ tạm dừng phiên.</p>';
+    return;
+  }
+  el.innerHTML = '<h2>Ngày tập trung</h2><p class="wnote">Lịch cố định: học 07:30–11:30, 14:30–17:30, 20:00–21:30; giải trí 17:30–19:00, 21:30–22:00. Ăn, ngủ trưa, thể dục giữ nguyên.' +
+    (fd.off ? ' Hôm nay đã dừng.' : ' Hai ngày cuối trước thi UC tự bật.') + '</p>' + (can ? '' : '<p class="wnote">' + esc(why || 'Đang kiểm lịch hôm nay…') + '</p>') +
+    '<button class="ghost" id="w-fd-open"' + (can ? '' : ' disabled') + '>Bật ngày tập trung hôm nay</button><div id="w-fd-form" hidden>' +
+    '<div class="wform"><label>Ngày hiện tại (DD/MM/YY)<input id="w-fd-date" autocomplete="off" maxlength="8" placeholder="DD/MM/YY"></label>' +
+    '<label>MSSV<input id="w-fd-m1" type="password" inputmode="numeric" autocomplete="off" maxlength="9"></label>' +
+    '<label>Nhập lại MSSV<input id="w-fd-m2" type="password" inputmode="numeric" autocomplete="off" maxlength="9"></label></div>' +
+    '<button class="primary wgo" id="w-fd-go">Xác nhận bật</button></div>';
+  $('#w-fd-open').onclick = () => { $('#w-fd-form').hidden = false; $('#w-fd-open').hidden = true; };
+  $('#w-fd-go').onclick = async () => {
+    const body = { action: 'start', date: $('#w-fd-date').value, mssv1: $('#w-fd-m1').value, mssv2: $('#w-fd-m2').value };
+    $('#w-fd-m1').value = ''; $('#w-fd-m2').value = '';
+    try { const r = await api('/api/focus-day', body); if (!r.ok) return alert(r.loi || 'Không bật được.'); fdayAt = 0; CLK_SP.at = 0; await loadWallet(); } catch (e) { alert('Không gọi được UC.'); }
+  };
 }
 function renderWalletStats(S) {
   const st = (k, n) => { const s = S[k] || {}; return '<div class="stat"><span>' + n + '</span><strong>' + fmtMin(s.focus_min || 0) + '</strong><em>' + (s.blocks || 0) + ' khối · +' + (s.earned || 0) + ' / −' + (s.spent || 0) + ' phút ví</em></div>'; };

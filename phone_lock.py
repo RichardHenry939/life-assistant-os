@@ -66,11 +66,11 @@ def approved(serial):
 def _focus_on():
     try:
         import wallet
-        a = (wallet.load() or {}).get('active') or {}
-        if a.get('type') != 'focus': return False
+        st = wallet.load() or {}; a = st.get('active') or {}   # (07/11) một lần đọc: hai lần đọc có thể rơi vào hai trạng thái khác nhau
+        if a.get('type') != 'focus': return False   # giải trí (phiên tập trung nằm ở 'held'): gỡ khoá, hết giải trí khoá lại
         if a.get('paused_at'): return wallet.by_user(a)   # UC dừng gỡ khoá; bạn tự dừng giữ khoá
         import datetime as _d   # (chủ 07/11) quãng nghỉ 5 phút giữa các khối: khoá rơi, hết nghỉ khoá lại
-        return (wallet.progress(wallet.load(), _d.datetime.now(wallet.TZ)) or {}).get('phase') != 'break'
+        return (wallet.progress(st, _d.datetime.now(wallet.TZ)) or {}).get('phase') != 'break'
     except Exception: return False
 
 
@@ -334,7 +334,10 @@ def loop(every=60):
             r = tick()
             key = (r.get('device', True), r.get('mode'), tuple(devices()))
             if r.get('locked') or r.get('unlocked') or r.get('failed') or key != last:
-                log(json.dumps({**r, 'devices': list(key[2])}, ensure_ascii=False)); last = key
+                # (07/11) ghi ai đang dừng phiên: lỗi "bấm dừng rồi điện thoại mở" không tra lại được vì nhật ký cũ không có thông tin này
+                try: import wallet; by = ((wallet.load() or {}).get('active') or {}).get('paused_by')
+                except Exception: by = None
+                log(json.dumps({**r, 'devices': list(key[2]), 'paused_by': by}, ensure_ascii=False)); last = key
         except Exception as e: log(f'loi: {e}')
         u = class_until()
         left = (u - dt.datetime.now(TZ)).total_seconds() if u else every

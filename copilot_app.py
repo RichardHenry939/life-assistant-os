@@ -1267,7 +1267,12 @@ class H(BaseHTTPRequestHandler):
                 import wallet, datetime as _dt
                 with wallet.lock:
                     st = wallet.load(); v = wallet.view(st, _dt.datetime.now(wallet.TZ)); wallet.save(st)
-                return self._send(200, v)
+                import focus_day
+                return self._send(200, {**v, "focus_day": focus_day.view(_dt.datetime.now(wallet.TZ))})   # (07/11) lịch định sẵn cho đồng hồ
+            if u.path == "/api/focus-day":   # (chủ 07/11) ngày tập trung: hôm nay có được bấm tay không (máy chủ kiểm lại khi bấm)
+                import focus_day, wallet, datetime as _dt
+                now = _dt.datetime.now(wallet.TZ); ok, why = focus_day.eligible(_npost, now)
+                return self._send(200, {**focus_day.view(now), "can": ok, "why": why})
             if u.path == "/api/weather":   # (v1.00.45 tiếp) thời tiết + không khí quanh trường, điểm "phù hợp để ra ngoài" (Open-Meteo, đệm 15 phút)
                 import weather
                 return self._send(200, weather.view())
@@ -1489,6 +1494,17 @@ class H(BaseHTTPRequestHandler):
                 if b.get("confirmed") is not True: return self._send(200, {"ok": False, "loi": "Cần bấm Xác nhận trước."})
                 r = nap.wake(_npost)   # ghi luôn school/nap.json -> khoá trưa / PhoneLock thấy ngay ở lượt đọc kế tiếp
                 return self._send(200, {k: v for k, v in r.items() if k != "signal"})
+            if u.path == "/api/focus-day":   # (chủ 07/11) bật tay ngày tập trung: ngày DD/MM/YY + MSSV 2 lần; so trong bộ nhớ, không ghi, không trả số
+                import focus_day, wallet, datetime as _dt
+                b = json.loads(self._body(1024) or b"{}")
+                if b.get("action") != "start": return self._send(400, {"ok": False, "loi": "Thao tác không hợp lệ."})
+                return self._send(200, focus_day.manual_start(_npost, b.get("date"), b.get("mssv1"), b.get("mssv2"), _dt.datetime.now(wallet.TZ)))
+            if u.path == "/api/focus-stop":   # (chủ 07/11) lệnh uc_stopfocus do uc_mcp/push.py chuyển về, cùng khoá với lượt gửi bản tóm tắt
+                import focus_day, wallet, datetime as _dt, hmac as _hmac
+                try: secret = json.loads((HERE / "uc_mcp" / "cloud.local.json").read_text(encoding="utf-8")).get("push_secret") or ""
+                except Exception: secret = ""
+                if not (secret and _hmac.compare_digest(str(self.headers.get("X-UC-Push") or "").encode(), secret.encode())): return self._send(403, {"ok": False, "loi": "Sai khoá."})
+                return self._send(200, focus_day.apply_stop(json.loads(self._body(4 * 1024) or b"{}"), _dt.datetime.now(wallet.TZ)))
             if u.path == "/api/wallet":   # (v1.00.42 W8) bắt đầu / tạm dừng / kết thúc phiên tập trung hoặc giải trí
                 import wallet, datetime as _dt
                 b = json.loads(self._body(4 * 1024) or b"{}"); act = b.get("action")
@@ -1508,14 +1524,7 @@ class H(BaseHTTPRequestHandler):
                         elif act == "focus_end": wallet.end_focus(st, now)
                         elif act == "fun_start":
                             if __import__("focus_rules").walk_red(now): raise ValueError("Đang là giờ thể dục: không mở phiên giải trí. Tập xong rồi chơi.")
-                            # (06/11, chủ) ngày trước thi: phiên tập trung UC TỰ bật (exam_focus) được dừng để giải trí (tối đa 20 phút);
-                            # hết giờ giải trí thì focus_rules.auto_exam tự bật tập trung lại. Phiên bạn tự bật vẫn không huỷ được.
-                            ok_g, more_g = wallet.fun_gate(st, now)   # (07/11) kiểm luật tích luỹ TRƯỚC khi dừng phiên ôn thi
-                            if not ok_g: raise ValueError(f"Lần giải trí trước dùng nhiều: tích luỹ thêm {more_g} phút (tập trung đủ khối) mới mở lần mới.")
-                            a0 = st.get("active")
-                            if a0 and a0.get("type") == "focus" and a0.get("subject") and a0.get("subject") == __import__("exam_focus").subject(now.date().isoformat()):
-                                wallet.end_focus(st, now, at=now, cut='giải trí')
-                            wallet.start_fun(st, now)
+                            wallet.start_fun(st, now)   # (chủ 07/11) chỉ PAUSE phiên tập trung (st['held']); hết giải trí phiên tự tiếp + chặn lại
                         elif act == "fun_end": wallet.end_fun(st, now)
                         elif act == "sound":   # (chủ 05/11) âm nền lưu trên UC, mọi tab / máy dùng chung; (v1.00.65) thêm 'yt:<ID>': nhạc YouTube phát ẩn trong UC
                             val = wallet.sound_value(b.get("value"))
@@ -1524,7 +1533,7 @@ class H(BaseHTTPRequestHandler):
                         else: return self._send(400, {"ok": False, "loi": "Thao tác không hợp lệ."})
                     except ValueError as e: return self._send(200, {"ok": False, "loi": str(e)})
                     wallet.save(st)
-                    return self._send(200, {"ok": True, **wallet.view(st, now)})
+                    return self._send(200, {"ok": True, **wallet.view(st, now), "focus_day": __import__("focus_day").view(now)})
             if u.path == "/api/mssv/reveal":   # (v1.00.42) hiện lại MSSV CHỈ cho trang UC mở trong trình duyệt ở localhost
                 # Chặn lệnh gọi kiểu agent (curl/script không có header Sec-Fetch của trình duyệt). Giới hạn: tiến trình
                 # chạy dưới cùng tài khoản Windows vẫn giả được header hoặc tự giải DPAPI; đây là rào chắn + luật, không phải két sắt.

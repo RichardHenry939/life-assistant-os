@@ -60,7 +60,9 @@ def qname(pkt):
 
 def blocked(name, mode=None):
     m = mode or lock_mode()
-    whole = BLOCK_ALL + (NIGHT_ALL if m == 'night' else NAP_ALL if m == 'nap' else ())
+    # (07/11, lỗi chủ báo "đt tự mở ra") tập trung cũng chặn đường app YouTube qua DNS: adb điện thoại hay rớt (đo 07/11: mất từ 16:23 tới hết tối),
+    # app mở ở quãng nghỉ 16:22 rồi rớt adb thì không khoá lại được nữa. DNS không cần adb. Quãng nghỉ / giải trí không phải 'focus' nên vẫn mở.
+    whole = BLOCK_ALL + (NIGHT_ALL if m == 'night' else NAP_ALL if m in ('nap', 'focus') else ())
     return name in BLOCK or any(name == z or name.endswith('.' + z) for z in whole)
 
 

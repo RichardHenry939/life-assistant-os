@@ -143,6 +143,9 @@ def _widget(today_data=None):
                             'che_do_khoa': phone_lock.mode(now),
                             'khoang': [[dt.datetime.fromisoformat(x).astimezone(S.TZ).strftime('%H:%M'),
                                         dt.datetime.fromisoformat(y).astimezone(S.TZ).strftime('%H:%M')] for x, y in wallet.spans_today(st, now)]}
+        import focus_day   # (07/11) ngày tập trung: khung định sẵn cho widget điện thoại (app Android chưa vẽ; app đọc thêm 'ngay_tap_trung' là có)
+        fd = focus_day.view(now)
+        if fd.get('on'): out['tap_trung']['ngay_tap_trung'] = {'hoc': fd['study'], 'giai_tri': fd['fun']}
     except Exception as e: out['loi_tap_trung'] = f"{type(e).__name__}: {e}"[:160]
     return {'widget': out}
 
@@ -163,6 +166,7 @@ def snapshot():
         return {"at": dt.datetime.now(S.TZ).isoformat(timespec="seconds"),
                 "today": S.t_today({}),
                 "han_tat_ca": [S._deadline_view(x) for x in S._song(d)],
+                "han_qua_han": [S._deadline_view(x) for x in S._qua(d)],   # (chủ 08/11) cho uc_deadlineoverdue
                 "bao_cao": S.t_briefing({})["bao_cao"],
                 "ngu_trua": S._nap(),   # (05/11) giờ ngủ trưa + giờ đã dậy cho agent (uc_status)
                 **_ngoai_khoa_inbox(), **_mo_rong(), **_fitness(), **_widget(d)}
@@ -204,6 +208,13 @@ def push():
             sys.path.insert(0, str(Path(__file__).resolve().parent.parent)); import walk
             walk.set_override(x['ngay'], x.get('ly_do', ''), x.get('at', ''), 'mcp'); msg += ' · nhận lệnh xoá thể dục ' + x['ngay']
         except Exception as e: msg += f' · lỗi ghi lệnh xoá thể dục: {e}'
+    x = reply.get('stopfocus')   # (chủ 07/11) lệnh uc_stopfocus máy chủ connector đã duyệt -> chuyển vào UC (trong tiến trình UC mới giữ được khoá của ví)
+    if x and x.get('id'):
+        try:
+            rq = urllib.request.Request('http://127.0.0.1:8320/api/focus-stop', data=json.dumps(x, ensure_ascii=False).encode('utf-8'), method='POST',
+                                        headers={'Content-Type': 'application/json', 'X-UC-Push': conf['push_secret']})
+            with urllib.request.urlopen(rq, timeout=20) as r2: msg += ' · lệnh dừng tập trung: ' + r2.read().decode('utf-8')[:120]
+        except Exception as e: msg += f' · lỗi chuyển lệnh dừng tập trung: {e}'
     _status(True, msg)
     return 0, msg
 

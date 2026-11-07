@@ -9,8 +9,11 @@ import wallet as W
 
 
 @pytest.fixture(autouse=True)
-def _no_exam_off(tmp_path, monkeypatch):   # (06/11) không đọc file tắt tập trung thật
+def _no_exam_off(tmp_path, monkeypatch):   # (06/11) không đọc file tắt tập trung thật; (07/11) không ghi file ngày tập trung thật
+    import focus_day as D
     monkeypatch.setattr(F, 'EXAM_OFF', tmp_path / 'off.json')
+    monkeypatch.setattr(D, 'FILE', tmp_path / 'fd.json')
+    monkeypatch.setattr(D, 'busy', lambda post, today, now=None: [])
 
 T0 = dt.datetime(2026, 11, 3, 17, 0, tzinfo=W.TZ)
 m = lambda k: dt.timedelta(minutes=k)
@@ -95,17 +98,10 @@ D1 = dt.datetime(2026, 11, 6, 9, 0, tzinfo=W.TZ)
 def test_ngay_truoc_thi_tu_bat_khong_mssv(exam):
     color, notify, sent = exam
     r = F.tick(None, notify, D1)
-    assert r == ('auto_start', 'Ôn thi: Giải tích I (08/11)') and len(sent) == 1
+    assert r == ('auto_start', 'Ôn thi: Giải tích I (08/11)') and len(sent) == 2   # báo bật ngày + báo vào khung
     a = W.load()['active']
-    assert a['type'] == 'focus' and a['total'] == 175 and a['subject'].startswith('Ôn thi')
-    assert F.tick(None, notify, D1 + m(1)) is None and len(sent) == 1   # không bật chồng
-
-
-def test_ca_ngay_tu_6h_den_truoc_22h(exam):
-    _, notify, _ = exam
-    assert F.tick(None, notify, D1.replace(hour=5, minute=59)) is None
-    assert F.tick(None, notify, D1.replace(hour=22, minute=0)) is None
-    assert F.tick(None, notify, D1.replace(hour=6, minute=0))[0] == 'auto_start'
+    assert a['type'] == 'focus' and a['total'] == 150 and a['subject'].startswith('Ôn thi')   # 09:00 -> hết khung 11:30
+    assert F.tick(None, notify, D1 + m(1)) is None and len(sent) == 2   # không bật chồng
 
 
 def test_ngay_thuong_khong_tu_bat(exam):
@@ -114,27 +110,10 @@ def test_ngay_thuong_khong_tu_bat(exam):
     assert W.load().get('active') is None
 
 
-def test_gio_hoc_van_bat_mau_khac_cho(exam):
-    color, notify, _ = exam
-    for c in ('purple', 'red', 'yellow'):
-        color['v'] = (c, 'x')
-        assert F.tick(None, notify, D1) is None
-    color['v'] = ('blue', 'giờ học')
-    assert F.tick(None, notify, D1)[0] == 'auto_start'
-
-
 def test_phien_giai_tri_khong_dung_toi(exam):
     _, notify, _ = exam
     st = W.empty(); W._add(st, 'focus', 30, D1); W.start_fun(st, D1); W.save(st)
     assert F.tick(None, notify, D1 + m(1)) is None and W.load()['active']['type'] == 'fun'
-
-
-def test_phien_het_gio_tu_bat_lai(exam):
-    _, notify, _ = exam
-    F.tick(None, notify, D1)
-    assert F.tick(None, notify, D1 + m(176))[0] == 'auto_start'
-    st = W.load()
-    assert len(st['sessions']) == 1 and st['active']['start'] == W._iso(D1 + m(176))
 
 
 def test_vang_ket_thuc_roi_het_vang_tu_bat_lai(exam):
@@ -144,16 +123,16 @@ def test_vang_ket_thuc_roi_het_vang_tu_bat_lai(exam):
     assert F.tick(None, notify, D1 + m(60))[0] == 'end'
     assert F.tick(None, notify, D1 + m(61)) is None   # còn vàng: chờ
     color['v'] = ('white', '')
-    assert F.tick(None, notify, D1 + m(180))[0] == 'auto_start'
+    assert F.tick(None, notify, D1 + m(90))[0] == 'auto_start'
 
 
 def test_tim_tu_dung_roi_tu_tiep_voi_phien_tu_bat(exam):
     color, notify, _ = exam
     F.tick(None, notify, D1)
-    color['v'] = ('purple', 'giờ ăn trưa (12:00–13:00)')
+    color['v'] = ('purple', 'giờ đi học')
     assert F.tick(None, notify, D1 + m(10))[0] == 'pause'
     color['v'] = ('white', '')
-    assert F.tick(None, notify, D1 + m(70)) == ('resume', 'purple')
+    assert F.tick(None, notify, D1 + m(40)) == ('resume', 'purple')
 
 
 def test_gio_an_khi_ban_tu_dung_van_giu_nguyen(env):

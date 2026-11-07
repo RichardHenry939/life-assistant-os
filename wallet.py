@@ -8,6 +8,8 @@ Quy tắc (chủ chốt 26/10 và 31/10):
   Tiếp tục thì chặn chạy lại, giờ hết hạn của tín hiệu lùi theo. Bắt đầu phải nhập lại MSSV (máy chủ so, xem copilot_app) để tránh bấm nhầm.
 - Hoàn tất một hạn -> +15 phút, một lần cho mỗi hạn. Bỏ hoàn tất -> thu hồi đúng phần đã cộng.
 - "Giải trí" trừ phút theo thời gian thật (làm tròn lên phút), không vượt số dư; hết số dư thì tự dừng.
+  (chủ 07/11) Giải trí chỉ PAUSE phiên tập trung, không bao giờ kết thúc nó: phiên chuyển sang st['held'], gỡ chặn; hết giải trí thì
+  phiên quay lại active, tự tiếp (hoặc về đúng kiểu dừng trước đó), chặn lại. Phút giải trí không tính vào tập trung.
 Dữ liệu: school/wallet.json (sổ cái + phiên). Chỉ chạy trên máy này.
 Tín hiệu tập trung cho phía chặn trang: CHỈ ghi khi chủ đã đặt school/secret/focus_signal.json {"path": "..."}.
 UC không biết và không đụng phía chặn; không có cấu hình thì không ghi gì.
@@ -25,7 +27,7 @@ lock = threading.Lock()
 
 
 def empty():
-    return {'ledger': [], 'sessions': [], 'active': None}
+    return {'ledger': [], 'sessions': [], 'active': None, 'held': None}
 
 
 def load(path=None):
@@ -148,7 +150,8 @@ def resume(st, now):
         a.setdefault('pauses', []).append([a['paused_at'], _iso(now)]); a['paused_at'] = None   # (01/11 tối) để đồng hồ 24h bỏ khoảng tạm dừng
         a.pop('forced', None); a.pop('paused_by', None); a.pop('auto', None)   # auto = màu làm UC tự dừng (focus_rules)
         if a['type'] == 'focus':   # tạm dừng làm phiên dài ra -> lùi giờ hết hạn của tín hiệu chặn (dừng bắt buộc -> chặn lại)
-            _signal(True, _iso(now + dt.timedelta(seconds=_left_s(a, now))), now)
+            if (progress(st, now) or {}).get('phase') == 'break': _signal(False, None, now)   # (07/11) tiếp tục đúng lúc đang quãng nghỉ 5 phút: giữ gỡ chặn (_phase_sync không thấy đổi pha nên không tự sửa)
+            else: _signal(True, _iso(now + dt.timedelta(seconds=_left_s(a, now))), now)
 
 
 def end_focus(st, now, at=None, cut='hết ngày'):
@@ -159,8 +162,10 @@ def end_focus(st, now, at=None, cut='hết ngày'):
     if not p['done'] and not at: raise ValueError('Đã vào phiên tập trung thì không huỷ được. Phiên tự kết thúc khi hết giờ.')
     blocks = p['blocks_done']
     reward = max(0, blocks - a.get('credited', 0)) * BLOCK_REWARD   # (07/11) khối đã cộng ngay lúc xong (credit_blocks) không cộng lại
+    pauses = list(a.get('pauses', []))   # (07/11) đang dừng mà bị chốt: khoảng dừng cuối cũng phải bỏ khỏi đồng hồ, không thì giờ dừng / giải trí bị tô xanh
+    if a.get('paused_at') and _t(a['paused_at']) < (at or now): pauses.append([a['paused_at'], _iso(at or now)])
     st['sessions'].append({'id': a['id'], 'start': a['start'], 'end': _iso(at or now), 'total': a['total'], 'subject': a['subject'],
-                           'focus_min': p['focus_s'] // 60, 'blocks': blocks, 'pauses': a.get('pauses', []), **({'cut': cut} if at else {})})
+                           'focus_min': p['focus_s'] // 60, 'blocks': blocks, 'pauses': pauses, **({'cut': cut} if at else {}), **({'day': a['day']} if a.get('day') else {})})
     if reward: _add(st, 'focus', reward, now, ref=a['id'], note=f'{blocks} khối 25 phút' + (f' · {a["subject"]}' if a['subject'] else '') + (f' · {cut}' if at else ''))
     st['active'] = None
     _signal(False, None, now)
@@ -192,13 +197,38 @@ def fun_gate(st, now):
 
 
 def start_fun(st, now):
-    if st['active']: raise ValueError('Đang có một phiên chạy.')
+    """(chủ 07/11) Đang có phiên tập trung thì GIỮ phiên đó (st['held']), không kết thúc. Mọi điều kiện kiểm trước khi đụng vào phiên."""
+    a = st['active']
+    if a and a['type'] != 'focus': raise ValueError('Đang có một phiên chạy.')
     ok, more = fun_gate(st, now)
     if not ok: raise ValueError(f'Lần giải trí trước dùng nhiều: tích luỹ thêm {more} phút (tập trung đủ khối) mới mở lần mới.')
     cap = min(balance(st), FUN_MAX)
     if cap <= 0: raise ValueError('Ví đang hết phút. Tập trung đủ khối hoặc hoàn tất hạn để có thêm.')
+    if a:
+        if not a.get('paused_at'): a['paused_at'] = _iso(now); a['paused_by'] = 'fun'   # đang dừng sẵn (bạn / UC) thì giữ nguyên kiểu dừng đó
+        st['held'] = a
+        _signal(False, None, now)   # gỡ chặn trong lúc giải trí
     st['active'] = {'type': 'fun', 'id': uuid.uuid4().hex[:10], 'start': _iso(now), 'cap': cap}
     return st['active']
+
+
+def _unhold(st, now):
+    """Đưa phiên đang giữ về active: giải trí đã dừng nó thì tự tiếp + chặn lại; nó đang bạn tự dừng thì giữ dừng + giữ chặn; UC dừng thì để focus_rules lo."""
+    h = st.get('held')
+    if not h or st['active']: return False
+    st['active'], st['held'] = h, None
+    if h.get('paused_by') == 'fun': resume(st, now)
+    else: hold_signal(st, now)
+    return True
+
+
+def end_held(st, now, at=None, cut='hết ngày'):
+    """Chốt phiên đang giữ (giờ ngủ, hết ngày, hết khung ngày tập trung, uc_stopfocus); phiên giải trí đang chạy không đụng tới."""
+    h = st.get('held')
+    if not h: return None
+    cur, st['active'], st['held'] = st['active'], h, None
+    try: return end_focus(st, now, at=at or now, cut=cut)
+    finally: st['active'] = cur
 
 
 def end_fun(st, now):
@@ -207,7 +237,7 @@ def end_fun(st, now):
     spent = min(a['cap'], math.ceil((now - _t(a['start'])).total_seconds() / 60))
     if spent: _add(st, 'fun', -spent, now, ref=a['id'], note='giải trí')
     st['active'] = None
-    return {'spent': spent}
+    return {'spent': spent, 'resumed': _unhold(st, now)}
 
 
 def _credited(st, dl_id):
@@ -249,6 +279,9 @@ def focus_by_day(st=None, now=None):
     p = progress(st, now)
     if p:
         k = _t(st['active']['start']).astimezone(TZ).date().isoformat(); out[k] = out.get(k, 0) + p['focus_s'] // 60
+    h = st.get('held')
+    if h:   # đang giải trí: phần đã tập trung của phiên đang giữ vẫn tính
+        k = _t(h['start']).astimezone(TZ).date().isoformat(); out[k] = out.get(k, 0) + progress({'active': h}, now)['focus_s'] // 60
     return out
 
 
@@ -257,10 +290,10 @@ def spans_today(st, now):
     -> [[giờ bắt đầu, giờ kết thúc], ...] dạng ISO GMT+7, đã cắt về trong ngày. Phiên cũ trước bản này không có 'pauses' -> tính trọn."""
     now = now.astimezone(TZ); day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
     items = [(_t(x['start']), _t(x['end']), x.get('pauses') or []) for x in st['sessions']]
-    a = st['active']
-    if a and a['type'] == 'focus':
-        ps = list(a.get('pauses') or []) + ([[a['paused_at'], _iso(now)]] if a.get('paused_at') else [])
-        items.append((_t(a['start']), now, ps))
+    for a in (st['active'], st.get('held')):
+        if a and a['type'] == 'focus':
+            ps = list(a.get('pauses') or []) + ([[a['paused_at'], _iso(now)]] if a.get('paused_at') else [])
+            items.append((_t(a['start']), now, ps))
     out = []
     for s0, s1, ps in items:
         cuts, cur = sorted((_t(p0), _t(p1)) for p0, p1 in ps), s0
@@ -279,11 +312,16 @@ def day_cut(st, now):
     """(04/11, chủ chốt) Hết ngày thì không phiên nào được tiếp tục: phiên bắt đầu hôm trước tự kết thúc, chốt tại 00:00
     (tập trung: chỉ tính khối 25 phút đã trọn trước 00:00; giải trí: trừ phút tới 00:00). Gọi trong view() -> mọi GET/POST ví
     đều qua đây, nên dù không tab nào mở lúc 00:00, lần mở sau vẫn chốt đúng 00:00."""
+    _unhold(st, now)   # phòng hờ: file có phiên giữ mà không có giải trí (không để treo)
     a = st['active']
     if not a or _t(a['start']) < DAY_RULE_FROM: return None
-    mid = _t(a['start']).astimezone(TZ).replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
+    midof = lambda x: _t(x['start']).astimezone(TZ).replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
+    mid = midof(a)
+    if a['type'] == 'focus':
+        return end_focus(st, now, at=mid) if now >= mid else None
+    h = st.get('held')
+    if h and now >= midof(h): end_held(st, now, at=midof(h))   # (07/11) phiên đang giữ cũng chốt lúc 00:00, không treo
     if now < mid: return None
-    if a['type'] == 'focus': return end_focus(st, now, at=mid)
     return end_fun(st, min(now, mid))
 
 
@@ -305,7 +343,9 @@ def view(st, now):
     act = None
     if a and a['type'] == 'focus': act = {**a, **progress(st, now)}
     elif a: act = {**a, 'left_s': max(0, int(a['cap'] * 60 - (now - _t(a['start'])).total_seconds()))}
+    h = st.get('held')
     return {'balance': balance(st), 'active': act, 'stats': stats(st, now), 'spans': spans_today(st, now), 'recent': st['ledger'][-12:][::-1],
+            'held': {'subject': h.get('subject', ''), 'left_s': int(_left_s(h, now)), 'paused_by': h.get('paused_by')} if h else None,   # (07/11) phiên tập trung đang giữ trong lúc giải trí
             'fun_need': fun_gate(st, now)[1],   # (07/11) còn phải tích luỹ bao nhiêu phút mới mở được lần giải trí kế
             'sound': sound_value(st.get('sound', 'off')),   # (chủ 05/11) âm nền dùng chung mọi tab / máy; chưa chọn = tắt
             'rules': {'focus': FOCUS, 'break': BREAK, 'block_reward': BLOCK_REWARD, 'deadline_reward': DEADLINE_REWARD}}

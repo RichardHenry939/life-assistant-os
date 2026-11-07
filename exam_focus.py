@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""(v1.00.65, chủ 05/11) Hai ngày cuối trước thi (D-2, D-1): UC tự bật tập trung cả ngày (focus_rules.tick).
+"""(v1.00.65, chủ 05/11) Hai ngày cuối trước thi (D-2, D-1): UC tự bật ngày tập trung (focus_day, từ 07/11).
 
 Chỉ các kỳ thi môn MI (Toán – Tin), PH (Vật lý), IT (SoICT), EE / ET (SEEE). Không tính MIL, FL, PE và khoa khác.
 Nguồn lịch thi: exam_watch.exams() (PDF lịch thi + FAMI, đã bỏ TDTT / QP-AN). Đi tắt: nhận khoa theo TIỀN TỐ mã môn; môn không có
@@ -27,6 +27,11 @@ def upcoming(today, evs=None):
         if near is None: near = day
         if day == near: out.append(e)
     return out
+
+
+def exam_today(today, evs=None):
+    """(chủ 07/11) Hôm nay có thi môn thuộc danh sách (D-0)? Ngày thi không tự bật ngày tập trung, dù cũng là D-1 của môn khác."""
+    return any(str(e['start'])[:10] == today for e in _exams(evs))
 
 
 def subject(today, evs=None):
