@@ -1,0 +1,56 @@
+// App "UC mới" dựng bằng Gradle từ 0.4.0 (để có ML Kit). Giữ nguyên bố cục thư mục cũ (src/ res/ assets/) bằng sourceSets.
+plugins { id 'com.android.application' version '9.5.3' }
+
+android {
+    namespace = 'vn.uc.app.uc2'
+    compileSdk = 35
+    buildToolsVersion = '35.0.0'
+    defaultConfig {
+        applicationId = 'vn.uc.app.uc2'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 15
+        versionName = '2.0.5'
+        // Đi tắt: chỉ arm64 (điện thoại thật). Thư viện gốc ML Kit ~11 MB/kiến trúc; muốn thử máy ảo x86_64 thì thêm 'x86_64' rồi dựng lại.
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    signingConfigs {
+        uc2 {
+            // Mật khẩu chỉ qua biến môi trường do build.ps1 đặt từ Credential Manager; không ghi vào tệp.
+            storeFile = file('keystore/uc2.p12')
+            storeType = 'pkcs12'
+            storePassword = System.getenv('UC2_KS_PASS')
+            keyAlias = 'uc2'
+            keyPassword = System.getenv('UC2_KS_PASS')
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+            enableV4Signing = false
+        }
+    }
+    buildTypes {
+        release { signingConfig = signingConfigs.uc2; minifyEnabled = false }
+    }
+    lint { checkReleaseBuilds = false }
+    packaging {
+        resources { excludes += ['META-INF/*.version', 'META-INF/*.kotlin_module'] }
+        // Nén .so trong APK (tệp tải về nhỏ hơn); đổi lại Android giải nén khi cài.
+        jniLibs { useLegacyPackaging = true }
+    }
+}
+
+dependencies {
+    // Bản đóng gói sẵn mô hình: chạy offline, không cần Google Play services tải mô hình.
+    implementation 'com.google.mlkit:image-labeling:17.0.9'
+}
+
+layout.buildDirectory = file('build-gradle')

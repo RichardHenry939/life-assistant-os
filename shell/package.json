@@ -1,0 +1,14 @@
+{
+  "name": "@uc/shell",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Vỏ UC mới (M2a): máy chủ cục bộ, kho, đọc chữ tệp. Thư viện chỉ JS thuần.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "fflate": "0.8.3",
+    "pdfjs-dist": "6.5.438"
+  }
+}

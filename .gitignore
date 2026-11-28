@@ -1,49 +1,54 @@
-# Cấu hình & bí mật của từng người — KHÔNG đưa lên
-config.json
-.copilot-secret
-.env
-*.key
-
-# Dữ liệu cá nhân / trạng thái chạy
-school/
-state.json
-inbox_state.json
-timetable_cache.json
-uni_sha_cache.json
-uni_sync.json
-uni_folders.json
-chat_files/
-ui/assets/hero.*
-ui/assets/school-logo.*
-copilot.workflow.json
-
-# Rác
+node_modules/
+dist/
+*.tsbuildinfo
+.tmp/
+ui/assets-private/
+data/
+android/keystore/
+android/build/
+android/build-gradle/
+android/.gradle/
 __pycache__/
+desktop/bin/
+desktop/obj/
+
+# phat hanh cong khai: khong dua len repo
+.pytest_cache/
 *.pyc
 *.bak*
-*.log
-*.lock
-_preview.html
-
-# Build .NET
-bin/
-obj/
-
-# (v1.00.34) connector trên Firebase: khoá và tên site chỉ nằm trên máy
-uc_mcp/cloud.local.json
-uc_mcp/cloud/.firebaserc
-uc_mcp/cloud/.firebase/
-uc_mcp/cloud/functions/.env*
-uc_mcp/cloud/functions/node_modules/
-
-# Private local PDF source settings and optional dependencies
-exam_pdf_config.json
-vendor/
-ui/assets/hust-name.*
-uc_mcp/push_status.json
-ui/assets/wallpaper.*
-
-ui/assets/hero-portrait.*
-android/build/
+.env*
+.dev.vars
+*.jks
 *.keystore
-*.apk
+android/.tmp-bak/
+android/build*/
+android/.gradle/
+.gradle/
+wrangler.toml
+.firebaserc
+AGENTS.md
+AUTORUN-M1.md
+QUESTIONS.md
+SPEC-PATCHES.md
+UC-CU-CAP-NHAT.md
+plans/
+locks/hardlock-cai-tac-vu.ps1
+shell/cai-tac-vu-khoa.ps1
+tools/bat-uc-cu.ps1
+tools/ngat-uc-cu.ps1
+tools/uc-cu-chung.ps1
+tools/uc-cu-cau-dao.test.mjs
+tools/doi-ca-khoa.test.mjs
+tools/bao-cao-m2a.mjs
+tools/bao-cao-m2a.test.mjs
+
+# tep giao dien rieng: chi ban rieng
+front*.js
+front*.mjs
+front*.css
+front*.json
+front*.test.*
+core/vectors/tools/gen_tree.mjs
+
+# tac vu giam sat (watchdog): chi ban rieng
+tools/cai-tac-vu-giam-sat.ps1

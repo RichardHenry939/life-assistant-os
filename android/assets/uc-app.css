@@ -1,0 +1,32 @@
+/* Bổ sung nhỏ cho app điện thoại: dải trạng thái laptop / hàng chờ gửi và vài khối mới. Kiểu dựa trên lớp sẵn có của UC cũ. */
+.ucbar { margin: 8px 12px 0; padding: 8px 12px; border-radius: var(--r-m); background: var(--amber-wash); color: var(--amber); font-size: 13px; line-height: 1.4; }
+.ucbar[hidden] { display: none; }
+.ucbar button { margin-left: 6px; }
+.nodata { color: var(--ink-3); font-size: 14px; padding: 12px 14px; background: var(--sheet); border: 1px dashed var(--line); border-radius: var(--r-m); margin: 0 0 12px; }
+.kv { list-style: none; margin: 0 0 14px; padding: 0; background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
+.kv li { display: grid; grid-template-columns: 1fr auto; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.kv li:first-child { border-top: 0; }
+.kv small { display: block; color: var(--ink-3); font-size: 12.5px; }
+.kv .ok { color: var(--green); font-weight: 700; } .kv .bad { color: var(--red); font-weight: 700; } .kv .wait { color: var(--amber); font-weight: 700; }
+.setf label { display: block; margin: 10px 0 4px; color: var(--ink-2); font-size: 13px; }
+.setf input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--sheet); }
+.setf .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sw { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.msgs .msg.bot .bubble { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-l) var(--r-l) var(--r-l) 6px; padding: 10px 16px; max-width: 90%; white-space: pre-wrap; display: inline-block; }
+.pend { color: var(--amber); font-size: 12.5px; }
+.ucbar { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 14px; border-radius: 0; background: var(--sheet); color: var(--ink-2); border-bottom: 1px solid var(--line); font-size: 14px; position: sticky; top: 0; z-index: 80; }
+.ucbar svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.ucbar span { flex: 1; }
+#home-ai .box { display: flex; gap: 8px; align-items: flex-end; margin-top: 10px; }
+#home-ai textarea { flex: 1; resize: none; border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; background: var(--paper); }
+
+/* dòng tên trường dưới tên app: lấy từ cài đặt máy chủ; trống thì ẩn (CSS cũ ẩn ở <=520px) */
+.topnav .brand-home .tn-name .tn-sub { display: block !important; font-size: 11px; opacity: .9; }
+.topnav .brand-home .tn-name .tn-sub:empty { display: none !important; }
+
+/* buổi chưa xác minh tuần (tuan_xac_minh=false): mờ + nhãn, cùng kiểu thẻ */
+.unv { opacity: .45; } .unv-tag { display: block; font-size: 11px; font-weight: 600; color: var(--amber); }
+.wev.unv { border-style: dashed; }
+
+.fo-float { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 75; background: #16203a; color: #fff; border: 0; border-radius: 99px; padding: 12px 18px; font-weight: 700; box-shadow: 0 6px 18px rgba(14,22,40,.3); }
+.fo-float[hidden] { display: none; }

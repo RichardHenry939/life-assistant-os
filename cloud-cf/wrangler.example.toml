@@ -1,0 +1,16 @@
+# Worker gương dữ liệu UC. KHÔNG ghi id tài khoản / khoá thật vào tệp này: id D1 + KV điền sau khi chủ tạo (xem HUONG-DAN-CHU.md).
+# Bí mật (PUSH_KEY, DEVICE_TOKEN_HASHES, OWNER_KEY_HASH) đặt bằng `npx wrangler secret put`, chạy thử cục bộ thì để trong .dev.vars (gitignore).
+name = "uc-guong"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "uc-guong"
+database_id = "00000000-0000-0000-0000-000000000000"   # thay bằng id in ra từ `npx wrangler d1 create uc-guong`
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "00000000000000000000000000000000"                 # thay bằng id in ra từ `npx wrangler kv namespace create OAUTH_KV`

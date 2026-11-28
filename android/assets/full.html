@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LifeAOS</title>
+<style>
+:root{--paper:#F5F7FA;--sheet:#fff;--ink:#1B2433;--ink2:#4A5568;--ink3:#8592A6;--line:#DCE3EE;--blue:#2D55C8;--red:#CF3434;--amber:#A86400;--green:#2F7D4F}
+@media (prefers-color-scheme:dark){:root{--paper:#131A26;--sheet:#1A2333;--ink:#E9EDF4;--ink2:#B4BDCC;--ink3:#7D889B;--line:#2A3447;--blue:#7D9CFF;--red:#FF7A72;--amber:#F2B04E;--green:#6FCF97}}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:8px;padding:14px 16px 6px}h1{font-size:20px;margin:0;flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--sheet);color:var(--ink);border-radius:10px;padding:8px 10px}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:14px;margin:8px 16px;padding:12px 14px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink3);margin:0 0 6px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.k{color:var(--ink2)}.tot{color:var(--green);font-weight:700}.hong{color:var(--red);font-weight:700}.cho{color:var(--amber);font-weight:700}
+.muted{color:var(--ink3);font-size:13px}label{display:block;margin:10px 0 4px;color:var(--ink2);font-size:13px}
+input{width:100%;font:inherit;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink)}
+.hide{display:none}.msg{min-height:1.2em;margin-top:8px}.bar{height:8px;border-radius:4px;background:var(--line);margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.big{font-size:44px;font-weight:800;letter-spacing:.02em;text-align:center;margin:4px 0}.prompt{font-size:18px;font-weight:600;margin:4px 0}
+.acts{display:flex;gap:8px;margin:12px 0 0}
+</style></head><body>
+<header><h1 id="ttl">LifeAOS</h1></header>
+
+<section id="wake" class="hide">
+  <div class="card"><div class="big" id="clock">--:--</div><div id="wstate" class="muted" style="text-align:center"></div></div>
+  <div class="card" id="c-task"><h2>Bước 1 · nhiệm vụ</h2>
+    <div id="tprompt" class="prompt muted">Đang lấy nhiệm vụ…</div>
+    <div id="tin" class="hide"><input id="ans" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <div id="tcam" class="hide"><p class="muted">Hướng camera sau vào vật rồi bấm Chụp. Ảnh chỉ nhận diện trên máy, không gửi đi.</p></div>
+    <div class="acts"><button class="pri hide" id="shot">Chụp &amp; nhận diện</button><button class="pri hide" id="send">Gửi</button><button class="hide" id="retry">Nhiệm vụ khác</button></div>
+    <div id="tmsg" class="msg muted"></div>
+  </div>
+  <div class="card hide" id="c-jump"><h2>Bước 2 · nhảy trước camera 1 phút</h2>
+    <p class="muted">Đặt điện thoại thấy cả người. Chuyển động liên tục; đứng yên 2 giây là đếm lại. Ảnh chỉ đo trên máy, không gửi đi.</p>
+    <div class="row"><span class="k">Đã nhảy</span><span id="jsec">0 / 60 giây</span></div>
+    <div class="bar"><i id="jbar" style="width:0%"></i></div>
+    <div class="acts"><button class="pri" id="jgo">Bắt đầu nhảy</button></div>
+    <div id="jmsg" class="msg muted"></div>
+  </div>
+</section>
+
+<section id="punctual" class="hide">
+  <div class="card"><div class="big hong" id="pbig">ĐI NGAY</div><div id="pleft" class="muted" style="text-align:center"></div></div>
+  <div class="card"><h2>Cuộc hẹn</h2><div id="pv" class="muted">Chưa có dữ liệu.</div></div>
+  <div class="card"><div id="plock" class="muted"></div><div class="acts"><button class="pri" id="pgo">Tôi đi ngay</button></div></div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const row = (k, v) => `<div class="row"><span class="k">${esc(k)}</span><span>${v}</span></div>`;
+const hm = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' }); };
+const json = s => { try { return JSON.parse(s || '{}') || {}; } catch { return {}; } };
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+const MODE = UC.mode();
+let task = null, offline = false, local = null;
+
+function tickClock() {
+  $('clock').textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
+  const w = json(UC.wake()).window || {};
+  const wk = json(UC.wake()), late = wk.phase === 'goi_day';
+  // Luật 28/11: im lặng; chuông to chỉ một lần (khoảng 1 phút) khi quá giờ dậy tối đa mà chưa chứng minh. Khung là mốc đồng hồ của máy chủ.
+  $('wstate').innerHTML = UC.loud() ? '<span class="hong">Quá giờ dậy tối đa — chuông reo một lần.</span>'
+    : (late ? '<span class="hong">Quá giờ dậy tối đa' + (w.max_wake ? ' (' + esc(hm(w.max_wake)) + ')' : '') + ' — khoá giữ tới khi xong 2 bước.</span>'
+      : 'Khung dậy ' + (w.min_wake ? esc(hm(w.min_wake)) : '?') + '–' + (w.max_wake ? esc(hm(w.max_wake)) : '?') + ', đang im lặng.');
+}
+
+function getTask() {
+  if (task?.kind === 'vat') UC.camera(false, false);
+  $('tprompt').textContent = 'Đang lấy nhiệm vụ…'; $('tprompt').classList.add('muted'); ['send', 'retry', 'tin', 'tcam', 'shot'].forEach(i => show(i, false)); UC.post('/api/phone/wake/task', '{}');
+}
+
+// Laptop tắt / mất mạng: bài toán tại máy để tắt chuông; khoá đêm trên laptop vẫn chờ máy chủ nhận bằng chứng.
+function localMath() {
+  const r = n => 2 + Math.floor(Math.random() * n);
+  const a = 10 + r(40), b = r(8), c = 10 + r(80);
+  local = a * b + c;
+  return { id: 'local', kind: 'toan', prompt: `${a} × ${b} + ${c} = ?` };
+}
+
+function setTask(t) {
+  task = t; $('tmsg').textContent = '';
+  $('tprompt').textContent = t.prompt || '';
+  $('tprompt').classList.remove('muted');
+  show('retry', true);
+  // Vật: nhận diện trên máy bằng ML Kit (camera sau); máy chủ chỉ nhận tên nhãn + độ tin cậy.
+  if (t.kind === 'vat') { show('tin', false); show('send', false); show('tcam', true); show('shot', true); UC.camera(true, false); return; }
+  show('tcam', false); show('shot', false); show('tin', true); show('send', true);
+  const a = $('ans'); a.value = '';
+  a.type = t.kind === 'mssv' ? 'password' : 'text';
+  a.inputMode = t.kind === 'toan' || t.kind === 'mssv' ? 'numeric' : 'text';
+}
+
+function sendAnswer() {
+  const v = $('ans').value.trim();
+  if (task.kind === 'mssv') $('ans').value = '';
+  if (!v) { $('tmsg').textContent = 'Chưa nhập.'; return; }
+  if (task.id === 'local') { if (Number(v) === local) goJump(); else { $('tmsg').textContent = 'Chưa đúng, bài mới.'; setTask(localMath()); } return; }
+  $('tmsg').textContent = 'Đang kiểm…';
+  UC.post('/api/phone/wake/verify', JSON.stringify({ taskId: task.id, answer: v }));
+}
+
+function shoot() { $('shot').disabled = true; $('tmsg').textContent = 'Đang nhận diện…'; UC.label(); }
+
+window.onLabels = raw => {
+  const r = json(raw), list = Array.isArray(r.labels) ? r.labels : [];
+  $('shot').disabled = false;
+  if (r.error) { $('tmsg').textContent = r.error === 'camera_chua_mo' ? 'Camera chưa mở, đợi một chút rồi chụp lại.' : 'Không nhận diện được: ' + r.error; return; }
+  $('tmsg').innerHTML = list.length ? 'Thấy: ' + list.slice(0, 5).map(l => esc(l.label) + ' ' + Math.round(l.conf * 100) + '%').join(', ') + ' · đang kiểm…' : 'Không thấy vật nào rõ — đến gần hơn, đủ sáng.';
+  if (!list.length) return;
+  UC.post('/api/phone/wake/verify', JSON.stringify({ taskId: task.id, answer: { labels: list } }));
+};
+
+window.onCamDenied = () => { $('jmsg').textContent = $('tmsg').textContent = 'Cần quyền camera: mở app LifeAOS → Cài đặt → Quyền.'; };
+
+function goJump() { if (task?.kind === 'vat') UC.camera(false, false); show('c-task', false); show('c-jump', true); $('jmsg').textContent = ''; }
+
+window.onJump = (sec, need, moving) => {
+  $('jsec').textContent = `${sec} / ${need} giây`;
+  $('jbar').style.width = Math.min(100, sec / need * 100) + '%';
+  $('jmsg').innerHTML = sec >= need ? 'Xong, đang gửi…' : moving ? '<span class="tot">Đang chuyển động</span>' : '<span class="cho">Đứng yên — nhảy tiếp</span>';
+  if (sec < need) return;
+  const body = JSON.stringify({ seconds: sec, maxGapSec: UC.maxGap() });
+  UC.jump(false); UC.camera(false, true);
+  if (offline) UC.finishWake(body); else UC.post('/api/phone/wake/jump', body);
+};
+
+const ERR = { chua_toi_gio_toi_thieu: 'Chưa tới giờ tối thiểu được dậy.', khong_phai_buoi_sang: 'Không phải buổi sáng.', het_han: 'Nhiệm vụ hết hạn.', het_luot: 'Hết lượt trả lời.' };
+window.onPost = (path, raw) => {
+  const r = json(raw), b = r.body || {};
+  if (path.endsWith('/task')) {
+    if (r.code === 200 && b.id) { offline = false; setTask(b); return; }
+    if (r.code === 0) { offline = true; setTask(localMath()); $('tmsg').textContent = 'Không tới được laptop: làm bài tại máy.'; return; }
+    if (r.code === 409 && b.error === 'da_chung_minh') { UC.finishWake(''); return; }
+    $('tprompt').textContent = ERR[b.error] || 'Máy chủ lỗi ' + r.code + '.'; show('retry', true); return;
+  }
+  if (path.endsWith('/verify')) {
+    if (r.code === 200 && b.ok) { goJump(); return; }
+    if (r.code === 200 && b.tries_left > 0) { $('tmsg').textContent = task?.kind === 'vat' ? `Chưa thấy đúng vật, còn ${b.tries_left} lượt — chụp lại.` : `Chưa đúng, còn ${b.tries_left} lượt.`; return; }
+    if (r.code === 0) { $('tmsg').textContent = 'Mất kết nối laptop, gửi lại.'; return; }
+    $('tmsg').textContent = (ERR[b.error] || 'Chưa đúng.') + ' Nhiệm vụ mới…'; setTimeout(getTask, 1200); return;
+  }
+  if (path.endsWith('/jump')) {
+    if (r.code === 200 && b.ok && b.proof?.done) { UC.finishWake(''); return; }
+    if (r.code === 0) { UC.finishWake(JSON.stringify({ seconds: 60, maxGapSec: UC.maxGap() })); return; }
+    if (r.code === 200 && b.ok) { $('jmsg').textContent = 'Đã nhận phần nhảy; còn thiếu nhiệm vụ.'; show('c-task', true); getTask(); return; }
+    $('jmsg').textContent = (ERR[b.error] || 'Máy chủ chưa nhận (' + r.code + ').') + ' Nhảy lại.';
+  }
+};
+
+function punctual() {
+  const p = json(UC.punctual());
+  if (!p.start) { $('pv').textContent = 'Chưa có dữ liệu.'; return; }
+  const min = Math.round((new Date(p.start) - Date.now()) / 60000);
+  $('pleft').textContent = isNaN(min) ? '' : min > 0 ? `Còn ${min} phút tới giờ hẹn` : 'Đã tới giờ hẹn';
+  $('pbig').textContent = p.muc >= 2 ? 'ĐI NGAY' : 'CHUẨN BỊ ĐI';
+  $('pv').innerHTML = row(p.title || 'Sự kiện', '') + row('Giờ hẹn', esc(hm(p.start))) + (p.place ? row('Nơi', esc(p.place)) : '')
+    + (p.di_phut != null ? row('Thời gian đi', '~' + esc(p.di_phut) + ' phút') : '') + (p.nhac_luc ? row('Phải rời đi lúc', `<span class="hong">${esc(hm(p.nhac_luc))}</span>`) : '');
+  $('plock').innerHTML = '<span class="hong">Laptop đang khoá</span> tới khi bạn lên đường / tới nơi hoặc tới giờ hẹn.';
+}
+
+window.onShow = () => { if (MODE === 'wake') tickClock(); else punctual(); };
+if (MODE === 'wake') {
+  $('ttl').textContent = 'Dậy thôi'; show('wake', true);
+  $('send').onclick = sendAnswer; $('ans').onkeydown = e => { if (e.key === 'Enter') sendAnswer(); };
+  $('retry').onclick = getTask; $('shot').onclick = shoot;
+  $('jgo').onclick = () => { $('jmsg').textContent = 'Đang mở camera…'; UC.camera(true, true); UC.jump(true); };
+  tickClock(); setInterval(tickClock, 15000); getTask();
+} else {
+  $('ttl').textContent = 'Đúng giờ'; show('punctual', true);
+  $('pgo').onclick = () => UC.later();
+  punctual(); setInterval(punctual, 10000);
+}
+</script>
+</body></html>
