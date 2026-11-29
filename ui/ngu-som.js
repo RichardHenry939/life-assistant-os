@@ -1,5 +1,3 @@
-// Công tắc "Ngủ sớm" (GET / POST /api/ngu-som): cạnh đồng hồ 24h ở Ví, ở trang chủ (khối Đúng giờ và dậy) và trong Cài đặt. Chỉ siết: bật thì tối nay ngủ 21:00, tự hết 12:00 hôm sau.
-// Hai chỗ cùng một trạng thái; ghi xong thì vẽ lại cả hai.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let st = null, note = '';
@@ -45,7 +43,6 @@ async function flip(on) {
   await load();
 }
 
-// Mục trong Cài đặt: chèn trước danh sách nhóm cài đặt (settings.js dựng #p-set trước khi module này chạy).
 (() => {
   const list = $('set-list');
   if (list && !$('set-ngusom')) {

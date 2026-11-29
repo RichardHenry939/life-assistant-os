@@ -1,5 +1,3 @@
-// Mục "Cài đặt" (nhóm Trợ lý): mọi giá trị người dùng chỉnh được của các dịch vụ, đọc / ghi qua /api/settings (chỉ 127.0.0.1).
-// Nút + panel chèn bằng JS để chỉ thêm một thẻ script vào index.html (nav.js đã chạy trước, nên tự gắn click ở đây).
 import { show } from './nav.js';
 import * as D from './data.js';
 
@@ -17,9 +15,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
   b.addEventListener('click', (e) => { e.stopPropagation(); show('settings'); });
   const p = document.createElement('section');
   p.className = 'panel'; p.id = 'p-set'; p.setAttribute('role', 'tabpanel'); p.setAttribute('aria-labelledby', 't-set');
-  p.innerHTML = `<div class="wrap wide sem setp">
-    <h1>Cài đặt</h1>
-    <p class="lead">Chỉnh mọi dịch vụ của LifeAOS ở đây, không cần sửa mã. Lưu trên máy này (thư mục data/settings của LifeAOS). Ô ghi <b>có hiệu lực ngay</b> thì dịch vụ dùng giá trị mới ở lượt kế; ô <b>chờ dịch vụ</b> đã lưu nhưng dịch vụ đó của LifeAOS chưa có.</p>
+  p.innerHTML = `<header class="pg-head"><div class="pg-in"><span class="pg-kick">Trợ lý</span><h1>Cài đặt</h1>
+    <p class="lead">Chỉnh mọi dịch vụ của LifeAOS ở đây, không cần sửa mã. Lưu trên máy này (thư mục data/settings của LifeAOS). Ô ghi <b>có hiệu lực ngay</b> thì dịch vụ dùng giá trị mới ở lượt kế; ô <b>chờ dịch vụ</b> đã lưu nhưng dịch vụ đó của LifeAOS chưa có.</p></div></header>
+    <div class="wrap wide sem setp pg"><div class="set-grid"><nav class="set-toc" id="set-toc" aria-label="Các mục cài đặt"></nav><div class="set-main" id="set-main">
     <section class="gsec"><h2>Đăng nhập và nguồn tin</h2><p>Đăng nhập từng trang, thêm / bỏ tên miền nguồn tin: ở mục Nguồn tin.</p>
       <button class="btn ghost" type="button" id="set-go-src">Mở Nguồn tin</button> <span class="mt-note" id="set-go-msg" role="status"></span></section>
     <p class="mt-note" id="set-src" role="status">Đang đọc cài đặt…</p>
@@ -28,7 +26,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
       <div id="set-anh"><p class="mt-note">Đang đọc…</p></div></section>
     <div id="set-list"></div>
     <section class="gsec"><h2>Không chỉnh ở đây (chốt an toàn)</h2><p>Mật khẩu và tự đăng nhập, MSSV, quyền chỉ đọc trang trường, và việc ngủ muộn / dậy muộn hơn (tắt khoá giờ ngủ) không có ô chỉnh.</p></section>
-  </div>`;
+  </div></div></div>`;
   document.querySelector('main.main')?.appendChild(p);
   const st = document.createElement('style');
   st.textContent = `.setp .sf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
@@ -50,8 +48,17 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
   });
 })();
 
+function buildToc() {
+  const toc = $('set-toc'), main = $('set-main'); if (!toc || !main) return;
+  const secs = [...main.querySelectorAll('section.gsec')].filter((s) => s.querySelector('h2'));
+  const html = secs.map((s, i) => { if (!s.id) s.id = `set-sec-${i}`; return `<button type="button" data-to="${s.id}">${esc(s.querySelector('h2').textContent)}</button>`; }).join('');
+  if (toc.dataset.k !== html) { toc.dataset.k = html; toc.innerHTML = '<b>Mục</b>' + html; }
+}
+$('set-toc')?.addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (b) $(b.dataset.to)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+if ($('set-main')) { new MutationObserver(buildToc).observe($('set-main'), { childList: true, subtree: true }); buildToc(); }
+
 let data = null;
-const vals = {};   // svc -> bản nháp đang sửa
+const vals = {};
 
 function fieldHtml(svc, k, f, v) {
   const id = `sf-${svc}-${k}`, wait = f.cho ? ' <span class="badge wait">chờ dịch vụ</span>' : '';
@@ -153,12 +160,11 @@ async function load() {
 document.addEventListener('uc-show', (e) => { if (e.detail === 'settings' && !data) load(); });
 if (location.hash === '#cai-dat') { show('settings'); }
 
-// ---- Ảnh (logo, dòng tên trường, ảnh nền): /api/anh; máy chủ kiểm định dạng bằng byte đầu tệp ----
 const ANH_MAC_DINH = { logo: 'assets-private/school-logo.png', 'ten-truong': 'assets-private/hust-name.png', nen: 'assets-private/hero.jpg', 'nen-doc': 'assets-private/hero-portrait.jpg' };
 async function renderAnh(note = '') {
   const box = $('set-anh'); if (!box) return;
   let list = null;
-  try { const r = await fetch('/api/anh', { cache: 'no-store' }); if (r.ok) list = (await r.json()).loai; } catch { /* máy chủ chưa có mục ảnh */ }
+  try { const r = await fetch('/api/anh', { cache: 'no-store' }); if (r.ok) list = (await r.json()).loai; } catch {  }
   if (!list) { box.innerHTML = D.waitHTML('Máy chủ LifeAOS chưa nạp bản có mục ảnh (cần khởi động lại máy chủ).'); return; }
   box.innerHTML = Object.entries(list).map(([k, x]) => `<div class="sf anh-row"><label>${esc(x.ten)}<small>${x.co ? 'Ảnh bạn chọn · ' + new Date(x.luc).toLocaleString('vi-VN') : 'Đang dùng ảnh mặc định'}</small></label>
     <span class="anh-ctl"><img class="anh-pv" alt="" src="${x.co ? D.anhUrl(k, x.luc) : ANH_MAC_DINH[k]}" onerror="this.style.visibility='hidden'">

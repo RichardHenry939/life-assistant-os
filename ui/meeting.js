@@ -1,5 +1,3 @@
-// Phòng họp AI: chế độ của nhóm Trợ lý. GET /api/meeting, POST /api/meeting/message (chờ các ghế nói xong); luật ở lõi meeting, md() = lõi markdown an toàn.
-// Đi tắt: không stream (làm lại bằng SSE nếu cần); không máy chủ → khoá ô gửi. Nút chế độ + thanh chuyển chèn bằng JS để không sửa khối agent:chat.
 import { show } from './nav.js';
 import * as MD from './lib/markdown/index.js';
 
@@ -9,7 +7,6 @@ const API = '/api/meeting';
 let seats = [];
 let busy = false;
 
-// ---- nút trong thả xuống "Trợ lý" (sau Chatbot hỗ trợ) ----
 (() => {
   const dd = $('dd-help');
   if (!dd || $('t-meet')) return;
@@ -22,7 +19,6 @@ let busy = false;
   b.addEventListener('click', (e) => { e.stopPropagation(); show('meet'); });
 })();
 
-// ---- thanh chuyển chế độ ở đầu tab Chatbot ----
 (() => {
   const pc = $('p-chat');
   if (!pc || pc.querySelector('.meet-mode-bar')) return;
@@ -56,7 +52,6 @@ function addMsg(m) {
     el.className = 'msg me';
     el.innerHTML = `<div class="bubble">${esc(m.text)}</div>`;
   } else {
-    // Ghế đã gỡ (mô hình không còn nạp) vẫn hiện đúng tên: suy từ mã ghế 'loại:tên' (vd 'local:liquid/lfm2.5-1.2b').
     const [kind, ...rest] = String(m.from).split(':');
     const name0 = rest.join(':') || m.from;
     const s = seatOf(m.from) || { kind, name: name0, handle: name0.slice(name0.lastIndexOf('/') + 1) };
@@ -125,6 +120,4 @@ $('meet-input').addEventListener('input', autosize);
 $('meet-input').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(e.target.value); } });
 $('meet-form').onsubmit = (e) => { e.preventDefault(); ask($('meet-input').value); };
 document.addEventListener('uc-show', (e) => { if (e.detail === 'meet') { load(); $('meet-input').focus(); } });
-// Mở thẳng bằng #meet (tiện chụp ảnh / liên kết).
-// home.js gọi show('home') lúc nạp (script sau) → đợi trang nạp xong mới chuyển.
 if (location.hash === '#meet') window.addEventListener('load', () => setTimeout(() => show('meet'), 50));

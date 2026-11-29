@@ -10,13 +10,8 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<!-- Khung .app như bản cũ (thanh trên đứng yên, .main cuộn bên trong). nav.js bật .on-cal như show() bản cũ. -->
 <div class="app on-cal">
-<!-- Dữ liệu các tab là MẪU tự bịa (wallet.js, timetable.js…), không phải dữ liệu thật. -->
 <nav class="topnav" id="topnav" aria-label="Điều hướng">
-  <!-- agent:home:start -->
-  <!-- Đầu trang như UC cũ. Logo + dòng tên trường đọc từ assets-private/ (CHỈ ở máy, .gitignore); bản publish không có thì hai ảnh tự gỡ,
-       còn tên "Life Assistant OS" không có tên trường. Bấm logo về trang chủ (home.js). -->
   <div class="tn-bar">
     <button class="brand-home" id="go-home" title="Trang chủ"><img class="tn-logo" src="assets-private/school-logo.png" alt="" onerror="this.remove()"><span class="tn-name"><b>LifeAOS</b><span class="tn-sub"><img class="tn-hust" src="assets-private/hust-name.png" alt="Đại học Bách khoa Hà Nội" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'tn-hust-txt',textContent:this.alt}))"></span></span></button>
     <div class="tn-hello"><span class="brand-mark brand-logo" aria-hidden="true"><img src="assets/icon/logo.svg" alt=""></span><span>Chào bạn</span></div>
@@ -24,9 +19,7 @@
     <button class="gburger" id="gburger" type="button" aria-expanded="false" aria-controls="gnav" aria-label="Mở menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
   <button class="tab" role="tab" id="t-home" aria-selected="false" aria-controls="p-home" hidden>Trang chủ</button>
-  <!-- agent:home:end -->
   <ul class="gnav" id="gnav">
-    <!-- Cùng cấu trúc nhóm như bản cũ: nút nhóm .gbtn (chữ trắng, gạch chân khi .grp.on) + danh sách tab con ẩn (nav.js). -->
     <li class="gsolo-li"><button class="tab gsolo" role="tab" id="t-cal" aria-selected="false" aria-controls="p-cal" title="Thời khoá biểu toàn kỳ"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span class="tl">Thời khoá biểu</span></button></li>
     <li class="grp on" data-g="wallet">
       <button class="gbtn" aria-expanded="false" aria-controls="dd-wallet" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V18a1.5 1.5 0 0 0 1.5 1.5H20V8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.8" r="1.3"/></svg><span>Ví thời gian</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
@@ -34,7 +27,6 @@
         <button class="tab" role="tab" id="t-wallet" aria-selected="true" aria-controls="p-wallet"><span class="tl">Ví thời gian</span></button>
       </div>
     </li>
-    <!-- GDTC / Hè / Học lại mở thanh bên #side-pe (study.js). -->
     <li class="grp" data-g="study">
       <button class="gbtn" aria-expanded="false" aria-controls="dd-study" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z"/></svg><span>Học tập</span><span class="gcount" hidden></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
       <div class="dd" id="dd-study" role="tablist" aria-orientation="vertical" aria-label="Học tập" hidden>
@@ -63,17 +55,12 @@
         <button class="tab" role="tab" id="t-admin" aria-selected="false" aria-controls="p-admin"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 6 20z"/><path d="M13 3.5V8h4M9 12.5h5M9 16h5"/></svg><span class="tl">Hành chính</span></button>
       </div>
     </li>
-    <!-- agent:docs:start -->
-    <!-- Bỏ tab "Ghi bài giảng · họp" của bản cũ. -->
     <li class="grp" data-g="docs">
       <button class="gbtn" aria-expanded="false" aria-controls="dd-docs" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg><span>Tài liệu</span><span class="gcount" hidden></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
       <div class="dd" id="dd-docs" role="tablist" aria-orientation="vertical" aria-label="Tài liệu" hidden>
         <button class="tab" role="tab" id="t-ib" aria-selected="false" aria-controls="p-ib"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg><span class="tl">Inbox tài liệu</span><span class="count warn" id="c-ib" hidden></span></button>
       </div>
     </li>
-    <!-- agent:docs:end -->
-    <!-- agent:chat:start -->
-    <!-- Nhóm Trợ lý luôn đứng cuối thanh, dd-end mở về bên phải. Bỏ 3 link ngoài của bản cũ (Notion, localhost:8300). -->
     <li class="grp" data-g="help">
       <button class="gbtn" aria-expanded="false" aria-controls="dd-help" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4V16A1.5 1.5 0 0 1 4 14.5z"/><path d="M8.5 9.5h7M8.5 12.5h4"/></svg><span>Trợ lý</span><span class="gcount" hidden></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
       <div class="dd dd-end" id="dd-help" role="tablist" aria-orientation="vertical" aria-label="Trợ lý" hidden>
@@ -81,14 +68,10 @@
         <button class="tab" role="tab" id="t-about" aria-selected="false" aria-controls="p-about"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg><span class="tl">Giới thiệu</span></button>
       </div>
     </li>
-    <!-- agent:chat:end -->
   </ul>
 </nav>
 
 <main class="main">
-  <!-- agent:home:start -->
-  <!-- Ảnh trang chủ đọc từ assets-private/ (CHỈ ở máy); thiếu ảnh (bản publish) thì ảnh tự ẩn, còn nền trung tính xanh đậm.
-       Chưa có sơ đồ nguồn dữ liệu (map.svg của UC cũ) và các mục dưới (Lịch và thời gian, Sự kiện, ...). -->
   <section class="panel" id="p-home" role="tabpanel" aria-labelledby="t-home">
     <header class="h-hero" id="home-hero">
       <picture><source media="(max-width: 640px)" srcset="assets-private/hero-portrait.jpg"><img class="h-hero-img" id="hero-img" alt="" src="assets-private/hero.jpg" onerror="this.hidden=true" onload="this.hidden=false"></picture>
@@ -97,6 +80,11 @@
     </header>
     <div class="h-body">
       <section class="h-sec h-welcome h-welcome-1" aria-labelledby="hw-t">
+        <figure class="h-flow" aria-label="LifeAOS đọc từ đâu và ghi tới đâu">
+          <ul class="hf-col" aria-label="Nguồn đọc"><li>Cổng sinh viên</li><li>Teams và mail trường</li><li>Lịch học, lịch thi</li><li>Điện thoại của bạn</li></ul>
+          <div class="hf-core"><img src="assets/icon/logo.svg" alt="" width="72" height="72"><b>LifeAOS</b><small>chạy trên máy bạn</small></div>
+          <ul class="hf-col hf-out" aria-label="Nơi dữ liệu tới"><li>Một lịch duy nhất</li><li>Ví thời gian</li><li>Nhắc trên điện thoại</li><li>Trợ lý AI</li></ul>
+        </figure>
         <div class="h-wcard">
           <h2 id="hw-t">Chào mừng đến với Life Assistant OS</h2>
           <p>LifeAOS đọc thời khoá biểu, hạn nộp, lịch thi, thông báo của trường, hoạt động ngoại khoá và học bổng, rồi xếp lại thành một lịch và một danh sách việc.</p>
@@ -104,52 +92,130 @@
           <div class="h-wbtns"><button class="primary" type="button" data-home-go="cal">Mở thời khoá biểu</button><button class="btn ghost" type="button" data-home-go="wallet">Ví thời gian</button><button class="btn ghost" type="button" data-home-go="about">Giới thiệu và cài đặt</button></div>
         </div>
       </section>
+
+      <section class="h-sec" id="home-time" aria-labelledby="ht-t">
+        <h2 class="h-title" id="ht-t">Lịch và thời gian</h2>
+        <div class="ht-top">
+          <div class="bloc is-today ht-bloc" id="ht-bloc"></div>
+          <div class="clk24" id="ht-clk" aria-label="Đồng hồ 24 giờ"></div>
+        </div>
+        <div class="ht-lists" id="ht-lists"><p class="skeleton">Đang đọc…</p></div>
+        <div class="campus" id="hm-box" data-uni><p class="skeleton">Đang đọc…</p></div>
+      </section>
+
+      <section class="h-sec" id="home-events" aria-labelledby="he-t" data-uni>
+        <h2 class="h-title" id="he-t">Sự kiện</h2>
+        <div class="h-ev" id="home-ev"><p class="skeleton">Đang đọc…</p></div>
+        <div class="h-more"><button class="ghost" type="button" data-home-go="extra">Xem tất cả sự kiện</button></div>
+      </section>
+
+      <section class="h-sec" id="home-work" aria-labelledby="hk-t">
+        <h2 class="h-title" id="hk-t">Công việc</h2>
+        <div class="h-pills" role="tablist" aria-label="Loại công việc">
+          <button type="button" role="tab" data-w="today" aria-selected="true">Hôm nay</button>
+          <button type="button" role="tab" data-w="course" aria-selected="false">Môn học</button>
+          <button type="button" role="tab" data-w="extra" aria-selected="false" data-uni>Ngoại khoá</button>
+        </div>
+        <div class="h-work" id="home-wk" role="tabpanel" aria-live="polite"><p class="skeleton">Đang đọc…</p></div>
+      </section>
+
+      <section class="h-sec" id="home-services" aria-labelledby="hs-t">
+        <h2 class="h-title" id="hs-t">Dịch vụ</h2>
+        <div class="h-svc">
+          <button class="svc" type="button" style="--c: var(--blue)" data-home-go="extra" data-uni><span class="svc-i"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="m8.5 11.5-2 8.5L12 17.5l5.5 2.5-2-8.5"/></svg></span><span><b>Hoạt động ngoại khoá</b><small>Sự kiện đang mở đăng ký, hoạt động bạn đã đăng ký và hạn nộp minh chứng.</small></span></button>
+          <button class="svc" type="button" style="--c: var(--green)" data-home-go="ib"><span class="svc-i"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13.5 6 5h12l2.5 8.5V19a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg></span><span><b>Inbox tài liệu</b><small>Tệp từ Teams, mail và điện thoại, xếp sẵn vào thư mục từng môn.</small></span></button>
+          <button class="svc" type="button" style="--c: var(--amber)" data-home-go="admin"><span class="svc-i"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 6 20z"/><path d="M13 3.5V8h4M9 12.5h5M9 16h5"/></svg></span><span><b>Thủ tục hành chính</b><small>Học phí kỳ này, giấy tờ đã xin và thông báo gửi riêng cho bạn.</small></span></button>
+          <button class="svc" type="button" style="--c: var(--red)" data-home-go="extra:drl" data-uni><span class="svc-i"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg></span><span><b>Đánh giá rèn luyện</b><small>Điểm rèn luyện kỳ này. Chấm lại chỉ lưu khi bạn xác nhận.</small></span></button>
+          <button class="svc" type="button" style="--c: var(--ink-2)" data-home-go="meet"><span class="svc-i"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 19a5.5 5.5 0 0 1 11 0M10.5 19a5.5 5.5 0 0 1 11 0"/></svg></span><span><b>Phòng họp AI</b><small>Đặt một câu hỏi lớn cho nhiều ghế AI cùng bàn và so ý kiến.</small></span></button>
+          <button class="svc" type="button" style="--c: color-mix(in srgb, var(--blue) 55%, var(--red))" data-home-go="schol"><span class="svc-i"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4 2.5 9 12 14l9.5-5z"/><path d="M6.5 11.2V16c0 1.4 2.5 3 5.5 3s5.5-1.6 5.5-3v-4.8M21.5 9v5"/></svg></span><span><b>Học bổng</b><small>Học bổng đang nhận hồ sơ trên cổng sinh viên và thư về học bổng.</small></span></button>
+        </div>
+      </section>
+
+      <div class="h-two" id="home-two">
+        <section class="h-sec h-schol" id="home-schol" aria-labelledby="hb-t">
+          <h2 class="h-title" id="hb-t">Danh sách học bổng</h2>
+          <ul class="h-slist" id="home-sl"><li class="skeleton">Đang đọc…</li></ul>
+          <div class="h-more"><button class="ghost" type="button" data-home-go="schol">Xem tất cả học bổng</button></div>
+        </section>
+        <section class="h-sec h-prog" id="home-progress" aria-labelledby="hp-t" data-uni>
+          <h2 class="h-title" id="hp-t">Đường tới tốt nghiệp</h2>
+          <div class="h-pcard" id="home-pg"><p class="skeleton">Đang đọc…</p></div>
+        </section>
+      </div>
     </div>
+    <footer class="h-foot" id="home-foot">
+      <div class="h-foot-in">
+        <div class="h-foot-who"><b>Life Assistant OS</b><p>Trợ lý đời sống chạy trên máy của bạn.</p></div>
+        <nav class="h-foot-links" aria-label="Lối tắt">
+          <button type="button" data-home-go="cal">Thời khoá biểu</button><button type="button" data-home-go="wallet">Ví thời gian</button><button type="button" data-home-go="extra" data-uni>Ngoại khoá</button><button type="button" data-home-go="schol">Học bổng</button><button type="button" data-home-go="about">Giới thiệu</button>
+        </nav>
+        <p class="h-foot-src" id="home-src">Dữ liệu đọc từ cổng sinh viên, Teams và mail của trường. Không phải trang chính thức của trường.</p>
+      </div>
+    </footer>
   </section>
-  <!-- Đi tắt: số trên chuông = việc quá hạn + hạn trong 7 ngày đọc từ ô đếm của Ví (dữ liệu MẪU);
-       khi lõi có luật thông báo thì thay bằng danh sách thông báo thật. -->
   <div class="notif" id="notif" role="dialog" aria-label="Thông báo" hidden>
     <div class="notif-head"><b>Thông báo</b><button class="btn ghost" type="button" id="notif-x" aria-label="Đóng">×</button></div>
     <div id="notif-body"><p class="notif-empty">Chưa có thông báo.</p></div>
   </div>
-  <!-- agent:home:end -->
   <section class="panel on" id="p-wallet" role="tabpanel" aria-labelledby="t-wallet">
-    <div class="wrap wide sem wallet">
+    <header class="pg-head"><div class="pg-in">
+      <span class="pg-kick">Quản lý thời gian</span>
       <h1>Ví thời gian</h1>
       <p class="lead">Việc hôm nay, hạn môn học và lịch ôn tập, xếp theo lịch thi và hạn sắp tới. Chọn ⛺ Camp khi dồn sức, 💤 Rest khi nghỉ; cuối tuần xem thành tích.</p>
-      <div class="clk24 clk24-w" id="w-clk"></div>
-      <section class="wcard wwalk" id="w-walk" aria-label="Nhiệm vụ đi bộ hôm nay"></section>
+    </div></header>
+    <div class="wrap wide sem wallet pg">
+      <section class="pg-sec" aria-labelledby="wt-t">
+        <h2 class="pg-t" id="wt-t">Lịch và thời gian</h2>
+        <div class="w-time">
+          <div class="w-tl"><div class="clk24 clk24-w" id="w-clk"></div></div>
+          <div class="w-tr">
+            <section class="wcard purse" aria-label="Số dư ví">
+              <span class="wl">Số dư ví</span>
+              <strong id="w-bal">–</strong>
+              <span class="wsub" id="w-bal-sub">phút giải trí</span>
+              <button class="primary" id="w-fun">Bắt đầu giải trí</button>
+              <p class="wnote">+5 phút cho mỗi khối 25 phút trọn · +15 phút khi hoàn tất một hạn · giải trí trừ theo phút thật, hết số dư thì tự dừng.</p>
+            </section>
+            <section class="wcard wwalk" id="w-walk" aria-label="Nhiệm vụ đi bộ hôm nay"></section>
+          </div>
+        </div>
+      </section>
 
-      <div class="wtop">
-        <section class="wcard purse" aria-label="Số dư ví">
-          <span class="wl">Số dư ví</span>
-          <strong id="w-bal">–</strong>
-          <span class="wsub" id="w-bal-sub">phút giải trí</span>
-          <button class="primary" id="w-fun">Bắt đầu giải trí</button>
-          <p class="wnote">+5 phút cho mỗi khối 25 phút trọn · +15 phút khi hoàn tất một hạn · giải trí trừ theo phút thật, hết số dư thì tự dừng.</p>
-        </section>
-        <section class="wcard wfocus" id="w-focus" aria-label="Phiên tập trung" aria-live="polite"></section>
-        <section class="wcard" id="w-fday" aria-label="Ngày tập trung"></section>
-      </div>
-      <div class="calstats" id="w-stats"></div>
-      <div id="wal-exams"></div>
-      <details class="wlog"><summary>Sổ ví gần đây</summary><ul id="w-log"></ul></details>
-      <div class="sem" id="w-day">
-        <h2 id="w-day-title" style="font-size:20px;margin:18px 0 6px">Hôm nay</h2>
+      <section class="pg-sec" aria-labelledby="wf-t">
+        <h2 class="pg-t" id="wf-t">Tập trung</h2>
+        <div class="calstats" id="w-stats"></div>
+        <div class="wtop">
+          <section class="wcard wfocus" id="w-focus" aria-label="Phiên tập trung" aria-live="polite"></section>
+          <section class="wcard" id="w-fday" aria-label="Ngày tập trung"></section>
+        </div>
+        <div id="wal-exams"></div>
+        <details class="wlog"><summary>Sổ ví gần đây</summary><ul id="w-log"></ul></details>
+      </section>
+
+      <section class="pg-sec sem" id="w-day" aria-labelledby="w-day-title">
+        <h2 class="pg-t" id="w-day-title">Hôm nay</h2>
         <div id="w-day-body"><p class="skeleton">Đang đọc…</p></div>
-      </div>
+      </section>
       <p class="sub" id="w-err" hidden></p>
     </div>
   </section>
 
-  <!-- Cùng bố cục và lớp CSS với #p-cal bản cũ. Không Notion; bản đồ khuôn viên trường = chỗ trống gói trường. -->
   <section class="panel" id="p-cal" role="tabpanel" aria-labelledby="t-cal">
-    <div class="wrap wide cal">
+    <header class="pg-head"><div class="pg-in">
+      <span class="pg-kick">Lịch học</span>
       <h1>Thời khoá biểu toàn kỳ</h1>
       <p class="lead">Thời khoá biểu và hạn nộp: tuần ở trên, cả tháng ở dưới. Muốn đổi lịch, nhắn cho Copilot.</p>
-      <div id="cal-exams"></div>
-      <div class="campus" data-campus><p class="note">Bản đồ khuôn viên trường: chỗ trống cho gói nguồn trường (M5).</p></div>
-      <div class="calstats" id="cal-stats" aria-live="polite"></div>
+    </div></header>
+    <div class="wrap wide cal pg">
+      <section class="pg-sec" aria-labelledby="ct-t">
+        <h2 class="pg-t" id="ct-t">Lịch thi và nơi học</h2>
+        <div class="cal-top">
+          <div class="cal-top-l"><div id="cal-exams"></div><div class="calstats" id="cal-stats" aria-live="polite"></div></div>
+          <div class="campus" data-campus><p class="skeleton">Đang đọc…</p></div>
+        </div>
+      </section>
+      <section class="pg-sec" aria-labelledby="cw-t">
+      <h2 class="pg-t" id="cw-t">Lịch tuần</h2>
       <div class="cal-nav">
         <span class="wk" id="cal-wk">Đang đọc…</span>
         <button class="ghost" id="cal-prev">‹ Tuần trước</button>
@@ -163,6 +229,8 @@
         </div>
         <aside class="daycard" id="cal-daycard" aria-label="Ngày đang chọn" aria-live="polite"></aside>
       </div>
+      </section>
+      <section class="pg-sec" aria-labelledby="cal-mtitle">
       <div class="month-head">
         <h2 id="cal-mtitle">Tháng</h2>
         <button class="ghost" id="cal-mprev">‹ Tháng trước</button>
@@ -171,12 +239,12 @@
       </div>
       <div id="cal-month"></div>
       <div class="mlegend"><span style="--c: var(--green)">Học trên lớp</span><span style="--c: var(--blue)">Online</span><span style="--c: var(--red)">Hạn nộp</span><span style="--c: var(--amber)">Ngoại khoá đã đăng ký, hạn minh chứng / đăng ký</span><span class="lg-maybe" style="--c: transparent">Ngoại khoá chưa đăng ký</span><span style="--c: var(--amber)">Đợt nghỉ / đợt học tập trung</span><span>Bấm một ngày ở lịch tuần hoặc lịch tháng để chọn; hai lịch luôn chọn cùng một ngày</span></div>
-      <div class="plan-box" id="plan-box">
+      </section>
+      <div class="plan-box pg-sec" id="plan-box">
         <h2>Kế hoạch tự học · xuất lịch</h2>
         <p class="lead">Giờ tự học mỗi tuần theo khối lượng của trường (ví dụ <b>4(3-0-2-8)</b>: 8 giờ tự học / tuần), chia đều vào giờ trống không trùng lịch học.</p>
         <div class="cal-nav">
           <label>Mục tiêu <select id="plan-pct"><option value="100">100% yêu cầu</option><option value="75">75%</option><option value="50">50%</option></select></label>
-          <!-- Đi tắt: .xlsx chưa làm. -->
           <button class="ghost" id="plan-go">Lập kế hoạch tự học</button>
           <button class="ghost" id="plan-ics">Xuất Google Calendar (.ics)</button>
           <button class="ghost" id="plan-xlsx" disabled title="Bản thử: xuất Excel để sau (QUESTIONS 62)">Xuất Excel</button>
@@ -188,7 +256,6 @@
     </div>
   </section>
 
-  <!-- Cùng bố cục + lớp CSS với #p-sem, #p-lang, #p-grad bản cũ; phần dựa quy định trường = chỗ trống gói trường. -->
   <section class="panel" id="p-sem" role="tabpanel" aria-labelledby="t-sem">
     <div class="wrap wide sem">
       <h1 id="sem-title">Học kỳ</h1>
@@ -212,7 +279,6 @@
     </div>
   </section>
 
-  <!-- Cùng bố cục + lớp CSS với #p-schol, #p-admin, #p-extra bản cũ; đường dẫn cổng, học phí, ảnh bìa = chỗ trống gói trường. -->
   <section class="panel" id="p-schol" role="tabpanel" aria-labelledby="t-schol">
     <div class="wrap">
       <h1>Học bổng</h1>
@@ -230,9 +296,12 @@
     </div>
   </section>
   <section class="panel" id="p-extra" role="tabpanel" aria-labelledby="t-extra">
-    <div class="wrap wide cal">
-      <h1>Hoạt động ngoại khoá</h1>
-      <p class="lead">Sự kiện, hoạt động và điểm rèn luyện, gộp từ cổng trường, mail và Teams. Hạn và hoạt động đã đăng ký cũng hiện trên Thời khoá biểu toàn kỳ. Mục đã hết hạn tự ẩn.</p>
+    <header class="pg-head"><div class="pg-in">
+      <span class="pg-kick" id="ex-kick">Đời sống sinh viên</span>
+      <h1 id="ex-h1">Hoạt động ngoại khoá</h1>
+      <p class="lead" id="ex-lead">Sự kiện, hoạt động và điểm rèn luyện, gộp từ cổng trường, mail và Teams. Hạn và hoạt động đã đăng ký cũng hiện trên Thời khoá biểu toàn kỳ. Mục đã hết hạn tự ẩn.</p>
+    </div></header>
+    <div class="wrap wide cal pg">
       <section class="drl" id="ex-drl" aria-live="polite"></section>
       <div class="xtabs" role="tablist" aria-label="Mục ngoại khoá">
         <button role="tab" data-x="act" aria-selected="true">Sự kiện &amp; hoạt động</button>
@@ -245,8 +314,6 @@
       <p class="cal-sync" id="ex-sync"></p>
     </div>
   </section>
-  <!-- agent:docs:start -->
-  <!-- Không Notion / Drive / NotebookLM; gốc là thư mục tài liệu người dùng chọn. -->
   <section class="panel" id="p-ib" role="tabpanel" aria-labelledby="t-ib">
     <div class="wrap ib">
       <h1>Inbox tài liệu</h1>
@@ -261,9 +328,6 @@
       <p class="note" style="margin-top:26px">Dịch PDF sang tiếng Việt và gửi tài liệu sang NotebookLM: hoãn (chưa chắc người khác cần).</p>
     </div>
   </section>
-  <!-- agent:docs:end -->
-  <!-- agent:chat:start -->
-  <!-- Câu trả lời MẪU, chưa nối mô hình AI (assistant.js). -->
   <section class="panel" id="p-chat" role="tabpanel" aria-labelledby="t-chat">
     <div id="chat-log"><div class="wrap" id="chat-inner">
       <div class="hello" id="hello">
@@ -287,7 +351,6 @@
       <p class="hint">Enter để gửi, Shift + Enter để xuống dòng. Kéo ảnh hoặc tài liệu vào đây để hỏi về nó. Câu gợi ý trả lời bằng luật trên dữ liệu thật; câu tự do chờ nối mô hình AI; tệp đính kèm ở trong trình duyệt, tick "Lưu vào Inbox tài liệu" thì tên tệp vào Inbox.</p>
     </div></div>
   </section>
-  <!-- Bản cũ có ô MSSV (bỏ theo kế hoạch) và đối chiếu danh sách học offline (gói trường). -->
   <section class="panel" id="p-about" role="tabpanel" aria-labelledby="t-about">
     <div class="wrap wide sem">
       <h1>Life Assistant OS</h1>
@@ -297,25 +360,20 @@
         <p>Đối chiếu danh sách học trực tiếp / online của lớp với từng buổi trên lịch: gói nguồn trường (M5), chưa có ở bản thử.</p>
         <button class="btn ghost" disabled>Đọc lại danh sách</button>
       </section>
-      <!-- Tài khoản trường cất ở Credential Manager; nút mở trang nhập một lần (chỉ trên máy). Nối ở school-cred.js. -->
       <section class="gsec" id="sc-sec">
         <h2>Cài đặt · Tài khoản trường</h2>
-        <p>Đồng bộ qldt, học phí SIS, iCTSV dùng tài khoản đã cất trong Windows Credential Manager (dùng chung với UC cũ). Mật khẩu không hiện lại, không qua trang này.</p>
+        <p>Đồng bộ qldt, học phí SIS, iCTSV dùng tài khoản đã cất trong Windows Credential Manager. Mật khẩu không hiện lại, không qua trang này.</p>
         <p class="mt-note" id="sc-state" role="status">Đang đọc trạng thái…</p>
         <button class="btn" id="sc-open" type="button">Nhập lại tài khoản trường</button>
         <p class="mt-note" id="sc-link" role="status"></p>
       </section>
     </div>
   </section>
-  <!-- agent:chat:end -->
-  <!-- agent:models:start -->
-  <!-- Mục con nhóm Trợ lý; nút do models.js chèn vào #dd-help. Không có khung chat. -->
   <section class="panel" id="p-models" role="tabpanel" aria-labelledby="t-models">
     <div class="wrap wide models">
       <h1>Mô hình AI</h1>
       <p class="lead">Mô hình chạy trên máy, mỗi mô hình gắn với một nhiệm vụ. LifeAOS nạp khi cần, gỡ khi xong hoặc khi đổi khung ngày / đêm, và không cho vượt trần RAM. Số RAM của kế hoạch là ƯỚC (dung lượng tệp + ngữ cảnh 8k); mô hình đang nạp thì hiện số đo thật.</p>
       <p class="mt-note" id="m-src" role="status">Đang đọc trạng thái máy chủ…</p>
-      <!-- Khoá chỉ gửi lên máy chủ 127.0.0.1:8420, không bao giờ hiện lại. Nối ở api-keys.js. -->
       <section class="gsec" id="k-sec">
         <h2>API miễn phí và tra web</h2>
         <p>Chỉ cần dán khoá. Chưa có khoá thì tầng đó TẮT và LifeAOS không gọi mạng. Khoá lưu trên máy này (thư mục data của LifeAOS), không hiện lại sau khi lưu.</p>
@@ -340,9 +398,6 @@
       </section>
     </div>
   </section>
-  <!-- agent:models:end -->
-  <!-- agent:meeting:start -->
-  <!-- Phòng họp AI: một CHẾ ĐỘ của nhóm Trợ lý (nút do meeting.js chèn vào #dd-help + thanh chuyển Chatbot / Phòng họp). -->
   <section class="panel" id="p-meet" role="tabpanel" aria-labelledby="t-meet">
     <div class="wrap meet-top">
       <div class="meet-mode" role="group" aria-label="Chế độ Trợ lý"><button type="button" data-mode="chat" aria-pressed="false">Chatbot</button><button type="button" data-mode="meet" aria-pressed="true">Phòng họp</button></div>
@@ -362,10 +417,7 @@
       <p class="hint">Enter để gửi. Ghế trên máy chỉ có khi mô hình đang nạp ở mục Mô hình AI. Lịch sử lưu trên máy này (data/meeting.jsonl).</p>
     </div></div>
   </section>
-  <!-- agent:meeting:end -->
 </main>
-<!-- agent:wallet:start -->
-<!-- Cột phải "Hôm nay" (.app > .rail; nav.js ẩn ở tab Thời khoá biểu). Dữ liệu MẪU do wallet.js điền. -->
 <aside class="rail" aria-label="Hôm nay">
   <section class="today">
     <h2>Hôm nay</h2>
@@ -377,7 +429,6 @@
     <button type="button" title="Bản thử: chưa nối Copilot"><strong id="w-n-due">–</strong><span>hạn trong 7 ngày</span></button>
   </div>
 </aside>
-<!-- agent:wallet:end -->
 <aside class="side-r" id="side-pe" aria-label="Thanh bên học kỳ">
   <h2>Thanh học kỳ <button class="x" id="pe-close" aria-label="Đóng">×</button></h2>
   <div class="sidetabs" role="tablist" aria-label="Mục thanh bên">
@@ -402,36 +453,25 @@
 </div>
 
 <script type="module" src="wallet.js"></script>
-<!-- agent:morning:start -->
 <script type="module" src="morning.js"></script>
-<!-- agent:morning:end -->
 <script type="module" src="timetable.js"></script>
+<script type="module" src="exam-manual.js"></script>
 <script type="module" src="study.js"></script>
 <script type="module" src="extra.js"></script>
-<!-- agent:docs:start -->
 <script type="module" src="docs.js"></script>
-<!-- agent:docs:end -->
-<!-- agent:chat:start -->
 <script type="module" src="assistant.js"></script>
-<!-- agent:chat:end -->
-<!-- agent:models:start -->
 <script type="module" src="models.js"></script>
 <script type="module" src="api-keys.js"></script>
 <script type="module" src="school-cred.js"></script>
-<!-- agent:models:end -->
-<!-- agent:meeting:start -->
 <script type="module" src="meeting.js"></script>
 <script type="module" src="nguon-tin.js"></script>
-<!-- agent:settings:start -->
 <script type="module" src="settings.js"></script>
 <script type="module" src="home-p6.js"></script>
 <script type="module" src="ngu-som.js"></script>
 <script type="module" src="giao-dien.js"></script>
-<!-- agent:settings:end -->
-<!-- agent:meeting:end -->
 <script type="module" src="nav.js"></script>
-<!-- agent:home:start -->
 <script type="module" src="home.js"></script>
-<!-- agent:home:end -->
+<script type="module" src="home-khoi.js"></script>
+<script type="module" src="home-map.js"></script>
 </body>
 </html>

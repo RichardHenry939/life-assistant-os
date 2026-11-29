@@ -58,7 +58,6 @@ function tickClock() {
   $('clock').textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Ho_Chi_Minh' });
   const w = json(UC.wake()).window || {};
   const wk = json(UC.wake()), late = wk.phase === 'goi_day';
-  // Luật 28/11: im lặng; chuông to chỉ một lần (khoảng 1 phút) khi quá giờ dậy tối đa mà chưa chứng minh. Khung là mốc đồng hồ của máy chủ.
   $('wstate').innerHTML = UC.loud() ? '<span class="hong">Quá giờ dậy tối đa — chuông reo một lần.</span>'
     : (late ? '<span class="hong">Quá giờ dậy tối đa' + (w.max_wake ? ' (' + esc(hm(w.max_wake)) + ')' : '') + ' — khoá giữ tới khi xong 2 bước.</span>'
       : 'Khung dậy ' + (w.min_wake ? esc(hm(w.min_wake)) : '?') + '–' + (w.max_wake ? esc(hm(w.max_wake)) : '?') + ', đang im lặng.');
@@ -69,7 +68,6 @@ function getTask() {
   $('tprompt').textContent = 'Đang lấy nhiệm vụ…'; $('tprompt').classList.add('muted'); ['send', 'retry', 'tin', 'tcam', 'shot'].forEach(i => show(i, false)); UC.post('/api/phone/wake/task', '{}');
 }
 
-// Laptop tắt / mất mạng: bài toán tại máy để tắt chuông; khoá đêm trên laptop vẫn chờ máy chủ nhận bằng chứng.
 function localMath() {
   const r = n => 2 + Math.floor(Math.random() * n);
   const a = 10 + r(40), b = r(8), c = 10 + r(80);
@@ -82,7 +80,6 @@ function setTask(t) {
   $('tprompt').textContent = t.prompt || '';
   $('tprompt').classList.remove('muted');
   show('retry', true);
-  // Vật: nhận diện trên máy bằng ML Kit (camera sau); máy chủ chỉ nhận tên nhãn + độ tin cậy.
   if (t.kind === 'vat') { show('tin', false); show('send', false); show('tcam', true); show('shot', true); UC.camera(true, false); return; }
   show('tcam', false); show('shot', false); show('tin', true); show('send', true);
   const a = $('ans'); a.value = '';

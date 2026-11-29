@@ -1,19 +1,13 @@
-// Kế hoạch tự học + xuất .ics. Lõi chỉ nhận SỐ GIỜ tự học / tuần của từng môn (đọc "4(3-0-2-8)" là việc của gói trường).
-// Đi tắt: luật xếp tự đặt ("chia đều vào giờ trống không trùng lịch học"), chưa đối chiếu `study_plan.py` bản cũ — được đọc thì sửa ở đây.
-// Chưa làm: tránh ngày Rest, hoạt động đã đăng ký, kỳ hè; danh sách "tuần này bỏ"; xuất .xlsx.
 import { type Day, type HM, addDays, hmToMin, minToHm } from '../time/clock.ts';
 import { type MealConfig, DEFAULT_MEALS, mealsOf } from '../time/meals.ts';
 
 export interface StudyCourse {
   code: string;
   name: string;
-  /** Giờ tự học / tuần theo khối lượng của trường (gói trường tính ra). */
   hoursPerWeek: number;
-  /** Chuỗi khối lượng gốc để hiển thị (vd "4(3-0-2-8)"); lõi không đọc. */
   info?: string;
 }
 
-/** Một khoảng bận lặp lại hằng tuần (buổi học theo TKB). weekday: 0 = thứ Hai … 6 = Chủ nhật. */
 export interface WeeklyBusy {
   weekday: number;
   start: HM;
@@ -21,14 +15,10 @@ export interface WeeklyBusy {
 }
 
 export interface StudyConfig {
-  /** Khung được xếp tự học trong ngày, [dayStart, dayEnd). */
   dayStart: HM;
   dayEnd: HM;
-  /** Độ dài một khối tự học (phút). */
   blockMin: number;
-  /** Khoảng đệm sau mỗi buổi học / khối tự học (phút). */
   gapMin: number;
-  /** Các thứ được xếp (0 = thứ Hai). */
   days: readonly number[];
   meals: MealConfig;
 }
@@ -62,7 +52,6 @@ export interface StudySummary {
 export interface StudyPlan {
   blocks: StudyBlock[];
   summary: StudySummary[];
-  /** Môn không đủ giờ trống: số phút còn thiếu. */
   missing: { code: string; minutes: number }[];
 }
 
@@ -73,7 +62,6 @@ export class StudyError extends Error {
   }
 }
 
-/** Phút mục tiêu = giờ yêu cầu × pct%, làm tròn tới 30 phút gần nhất. */
 export function targetMinutes(hoursPerWeek: number, pct: number): number {
   if (!Number.isFinite(hoursPerWeek) || hoursPerWeek < 0) throw new StudyError(`giờ tự học không hợp lệ: ${hoursPerWeek}`);
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw new StudyError(`pct không hợp lệ: ${pct}`);
@@ -82,7 +70,6 @@ export function targetMinutes(hoursPerWeek: number, pct: number): number {
 
 type Gap = [number, number];
 
-/** Giờ trống của một thứ: khung ngày trừ buổi bận (kèm đệm sau buổi) và giờ ăn. `day` là ngày cụ thể của thứ đó. */
 export function freeGaps(day: Day, weekday: number, busy: readonly WeeklyBusy[], cfg: StudyConfig = DEFAULT_STUDY): Gap[] {
   const cut: Gap[] = [];
   for (const b of busy) if (b.weekday === weekday) cut.push([hmToMin(b.start) - cfg.gapMin, hmToMin(b.end) + cfg.gapMin]);
@@ -101,11 +88,6 @@ export function freeGaps(day: Day, weekday: number, busy: readonly WeeklyBusy[],
   return out;
 }
 
-/**
- * Xếp tự học cho một tuần mẫu (`weekStart` = thứ Hai). Lần lượt từng môn (theo thứ tự đầu vào), mỗi lượt một khối
- * `blockMin` (khối cuối có thể ngắn hơn, bội 30 phút), đặt vào thứ đang có ít phút tự học nhất mà còn khoảng trống đủ dài,
- * ưu tiên thứ chưa có môn đó; trong thứ đó lấy khoảng trống sớm nhất. Hết chỗ thì môn đó ghi vào `missing`.
- */
 export function planStudy(
   courses: readonly StudyCourse[],
   busy: readonly WeeklyBusy[],
@@ -154,14 +136,10 @@ export function planStudy(
   return { blocks, summary, missing };
 }
 
-// ---------------- xuất .ics (RFC 5545) ----------------
 
 export interface IcsOptions {
-  /** Thứ Hai của tuần đầu tiên được lặp. */
   weekStart: Day;
-  /** Số tuần lặp (RRULE COUNT). */
   weeks: number;
-  /** Mốc DTSTAMP (người gọi truyền vào; lõi không đọc đồng hồ). */
   stamp: Date;
   calName?: string;
 }
@@ -170,15 +148,14 @@ const icsText = (s: string): string => s.replace(/\\/g, '\\\\').replace(/;/g, '\
 const local = (d: Day, hm: HM): string => `${d.replace(/-/g, '')}T${hm.replace(':', '')}00`;
 const utc = (t: Date): string => t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
 
-/** Gập dòng dài hơn 75 byte UTF-8 (RFC 5545 mục 3.1), không cắt giữa một ký tự. */
 export function foldLine(line: string): string {
   const parts: string[] = [];
   let cur = '';
   let bytes = 0;
   for (const ch of line) {
     const cp = ch.codePointAt(0)!;
-    const n = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4; // số byte UTF-8 (lõi không có TextEncoder)
-    const max = parts.length === 0 ? 75 : 74; // dòng tiếp theo mở đầu bằng 1 dấu cách
+    const n = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+    const max = parts.length === 0 ? 75 : 74;
     if (bytes + n > max) {
       parts.push(cur);
       cur = '';

@@ -1,6 +1,3 @@
-// Kế hoạch tự học + xuất .ics. Lõi chỉ nhận SỐ GIỜ tự học / tuần của từng môn (đọc "4(3-0-2-8)" là việc của gói trường).
-// Đi tắt: luật xếp tự đặt ("chia đều vào giờ trống không trùng lịch học"), chưa đối chiếu `study_plan.py` bản cũ — được đọc thì sửa ở đây.
-// Chưa làm: tránh ngày Rest, hoạt động đã đăng ký, kỳ hè; danh sách "tuần này bỏ"; xuất .xlsx.
 import { addDays, hmToMin, minToHm } from "../time/clock.js";
 import { DEFAULT_MEALS, mealsOf } from "../time/meals.js";
 export const DEFAULT_STUDY = {
@@ -17,7 +14,6 @@ export class StudyError extends Error {
         this.name = 'StudyError';
     }
 }
-/** Phút mục tiêu = giờ yêu cầu × pct%, làm tròn tới 30 phút gần nhất. */
 export function targetMinutes(hoursPerWeek, pct) {
     if (!Number.isFinite(hoursPerWeek) || hoursPerWeek < 0)
         throw new StudyError(`giờ tự học không hợp lệ: ${hoursPerWeek}`);
@@ -25,7 +21,6 @@ export function targetMinutes(hoursPerWeek, pct) {
         throw new StudyError(`pct không hợp lệ: ${pct}`);
     return Math.round((hoursPerWeek * 60 * pct) / 100 / 30) * 30;
 }
-/** Giờ trống của một thứ: khung ngày trừ buổi bận (kèm đệm sau buổi) và giờ ăn. `day` là ngày cụ thể của thứ đó. */
 export function freeGaps(day, weekday, busy, cfg = DEFAULT_STUDY) {
     const cut = [];
     for (const b of busy)
@@ -50,11 +45,6 @@ export function freeGaps(day, weekday, busy, cfg = DEFAULT_STUDY) {
         out.push([t, end]);
     return out;
 }
-/**
- * Xếp tự học cho một tuần mẫu (`weekStart` = thứ Hai). Lần lượt từng môn (theo thứ tự đầu vào), mỗi lượt một khối
- * `blockMin` (khối cuối có thể ngắn hơn, bội 30 phút), đặt vào thứ đang có ít phút tự học nhất mà còn khoảng trống đủ dài,
- * ưu tiên thứ chưa có môn đó; trong thứ đó lấy khoảng trống sớm nhất. Hết chỗ thì môn đó ghi vào `missing`.
- */
 export function planStudy(courses, busy, weekStart, pct, cfg = DEFAULT_STUDY) {
     const gaps = new Map();
     for (const w of cfg.days)
@@ -102,15 +92,14 @@ export function planStudy(courses, busy, weekStart, pct, cfg = DEFAULT_STUDY) {
 const icsText = (s) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 const local = (d, hm) => `${d.replace(/-/g, '')}T${hm.replace(':', '')}00`;
 const utc = (t) => t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-/** Gập dòng dài hơn 75 byte UTF-8 (RFC 5545 mục 3.1), không cắt giữa một ký tự. */
 export function foldLine(line) {
     const parts = [];
     let cur = '';
     let bytes = 0;
     for (const ch of line) {
         const cp = ch.codePointAt(0);
-        const n = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4; // số byte UTF-8 (lõi không có TextEncoder)
-        const max = parts.length === 0 ? 75 : 74; // dòng tiếp theo mở đầu bằng 1 dấu cách
+        const n = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+        const max = parts.length === 0 ? 75 : 74;
         if (bytes + n > max) {
             parts.push(cur);
             cur = '';

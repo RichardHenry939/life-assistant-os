@@ -23,10 +23,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** Nghe kênh ntfy RIÊNG của UC mới (khác kênh app cũ để không trùng tin) rồi hiện thông báo của app.
- *  Đi tắt: không có FCM (build không Gradle) -> giữ 1 kết nối mở như app ntfy; phải tắt tối ưu pin mới chắc nhận khi máy ngủ. */
 public class NotifyService extends Service {
-    // Kênh IM (28/11, luật chuông): Android không cho đổi âm của kênh đã tạo -> id mới không âm thanh; kênh cũ có âm bị xoá.
     static final String CH_ALERT = "uc2_alert_im", CH_INFO = "uc2_info_im", CH_SVC = "uc2_service";
     private static final String REVANCED = "app.revanced.android.youtube";
     private volatile boolean run;
@@ -58,7 +55,6 @@ public class NotifyService extends Service {
         if (Build.VERSION.SDK_INT >= 34) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(1, n);
         if (Store.topic(this).isEmpty() && !Store.hasToken(this)) { stopSelf(); return START_NOT_STICKY; }
-        // Guard (gọi dậy, đúng giờ, vị trí) cần mã thiết bị; nghe ntfy cần kênh — mỗi thứ chạy khi đủ điều kiện của nó.
         if (Store.hasToken(this)) Guard.start(this);
         if (!run && !Store.topic(this).isEmpty()) { run = true; new Thread(this::loop, "uc2-ntfy").start(); }
         return START_STICKY;
@@ -76,7 +72,7 @@ public class NotifyService extends Service {
             HttpURLConnection h = null;
             try {
                 h = (HttpURLConnection) new URL("https://ntfy.sh/" + t + "/json?since=" + (since.isEmpty() ? "2m" : since)).openConnection();
-                h.setConnectTimeout(20000); h.setReadTimeout(120000);   // ntfy gửi keepalive ~45 s
+                h.setConnectTimeout(20000); h.setReadTimeout(120000);
                 BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"));
                 wait = 5000; String line;
                 while (run && (line = r.readLine()) != null) {
@@ -95,12 +91,11 @@ public class NotifyService extends Service {
         }
     }
 
-    /** Link YouTube mở bằng ReVanced (web YouTube trên điện thoại bị chặn DNS), còn lại để Android chọn app. */
     static Intent view(Context c, String url) {
         Uri u = Uri.parse(url); String h = u.getHost() == null ? "" : u.getHost();
         Intent i = new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (h.equals("youtu.be") || h.equals("youtube.com") || h.endsWith(".youtube.com")) {
-            try { c.getPackageManager().getPackageInfo(REVANCED, 0); i.setPackage(REVANCED); } catch (Exception e) { /* chưa cài */ }
+            try { c.getPackageManager().getPackageInfo(REVANCED, 0); i.setPackage(REVANCED); } catch (Exception e) {  }
         }
         return i;
     }
@@ -130,7 +125,6 @@ public class NotifyService extends Service {
         c.getSystemService(NotificationManager.class).notify(nid, b.build());
     }
 
-    /** Nút "http" kiểu ntfy: chỉ gửi về ntfy.sh (kênh lệnh), máy chủ vẫn đòi xác nhận phía laptop. */
     public static class Act extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
             PendingResult pr = goAsync();
@@ -152,7 +146,7 @@ public class NotifyService extends Service {
 
     public static class Boot extends BroadcastReceiver {
         @Override public void onReceive(Context c, Intent i) {
-            for (int k = 1; k <= 4; k++) Store.putL(c, "al" + k, 0);   // khởi động lại máy xoá hết báo thức đã đặt
+            for (int k = 1; k <= 4; k++) Store.putL(c, "al" + k, 0);
             start(c); UcWidget.update(c);
         }
     }

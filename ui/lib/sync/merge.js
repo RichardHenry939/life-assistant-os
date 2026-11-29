@@ -1,14 +1,9 @@
-// Sổ đồng bộ (`oplog`) và luật gộp từng dòng. Trạng thái = TẬP dòng sổ đã thấy + bảng dựng lại; mỗi dòng áp theo luật
-// không phụ thuộc thứ tự (thắng theo (hlc, op_id)) nên gộp theo thứ tự nào, lặp bao lần cũng ra cùng trạng thái.
-// `serialize` cho chuỗi chuẩn để so từng byte. Không mã hoá, không mạng.
 import { decode } from "./hlc.js";
 import { MANUAL_SOURCE, SOURCED, TOMBSTONE_KEEP_DAYS, mergeKind } from "./tables.js";
-/** Phiên bản định dạng dòng sổ mà lõi này hiểu. Dòng có `v` lớn hơn: giữ trong sổ (để chuyển tiếp), không áp. */
 export const OP_FORMAT_V = 1;
 export function emptyState() {
     return { ops: new Map(), tables: new Map() };
 }
-/** Kiểm hình thức một dòng sổ. Sai hình thức → ném lỗi (không nhận vào sổ). */
 export function checkOp(op) {
     if (typeof op.op_id !== 'string' || op.op_id.length === 0)
         throw new TypeError('op_id rỗng');
@@ -25,19 +20,17 @@ export function checkOp(op) {
         throw new TypeError(`put thiếu payload (${op.op_id})`);
     }
 }
-/** Dòng sổ có được áp vào bảng không. Chỉ xét chính dòng đó (không xét trạng thái) để giữ tính giao hoán. */
 export function applicable(op) {
     if (op.v > OP_FORMAT_V)
         return false;
     const kind = mergeKind(op.table);
     if (kind === null)
-        return false; // bảng không đồng bộ
+        return false;
     if (kind === 'append' && op.op === 'del')
-        return false; // bảng chỉ thêm: không xoá
+        return false;
     if (kind === 'device' && op.row_id !== op.device)
-        return false; // chỉ máy chủ dòng được ghi
+        return false;
     if (SOURCED.includes(op.table) && op.op === 'put') {
-        // Nguồn chỉ ghi dòng của chính nó; dòng tự nhập chỉ ghi bằng source='manual'.
         const src = op.payload?.['source'];
         if (typeof src !== 'string')
             return false;
@@ -62,10 +55,9 @@ export function applicable(op) {
 }
 function wins(op, cur) {
     if (op.hlc !== cur.hlc)
-        return op.hlc > cur.hlc; // chuỗi hlc sắp xếp được theo từ điển
+        return op.hlc > cur.hlc;
     return op.op_id > cur.op_id;
 }
-/** Áp một dòng sổ (sửa `state` tại chỗ). Trả về true nếu dòng sổ mới với trạng thái này. */
 export function applyOp(state, op) {
     checkOp(op);
     const seen = state.ops.get(op.op_id);
@@ -86,13 +78,11 @@ export function applyOp(state, op) {
     const cur = rows.get(op.row_id);
     const kind = mergeKind(op.table);
     if (kind === 'append') {
-        // Trùng id = cùng một dòng: giữ bản ghi sớm nhất theo (hlc, op_id) để mọi thứ tự ra cùng kết quả.
         if (cur === undefined || !wins(op, cur)) {
             rows.set(op.row_id, { hlc: op.hlc, op_id: op.op_id, deleted: false, data: op.payload ?? {} });
         }
         return true;
     }
-    // lww và device: HLC lớn hơn thắng, theo từng dòng.
     if (cur === undefined || wins(op, cur)) {
         rows.set(op.row_id, {
             hlc: op.hlc,
@@ -109,14 +99,12 @@ export function fromOps(ops) {
         applyOp(s, op);
     return s;
 }
-/** Gộp: hợp hai tập dòng sổ. Không sửa a, b. */
 export function mergeStates(a, b) {
     const s = fromOps(a.ops.values());
     for (const op of b.ops.values())
         applyOp(s, op);
     return s;
 }
-/** Dòng sổ `state` có mà máy kia (đã có `known`) chưa có — để gửi đi. Thứ tự theo hlc rồi op_id. */
 export function missingOps(state, known) {
     const out = [];
     for (const op of state.ops.values())
@@ -125,7 +113,6 @@ export function missingOps(state, known) {
     out.sort((x, y) => (x.hlc !== y.hlc ? (x.hlc < y.hlc ? -1 : 1) : x.op_id < y.op_id ? -1 : x.op_id > y.op_id ? 1 : 0));
     return out;
 }
-/** Các dòng còn sống của một bảng, sắp theo row_id. */
 export function liveRows(state, table) {
     const rows = state.tables.get(table);
     if (rows === undefined)
@@ -135,12 +122,9 @@ export function liveRows(state, table) {
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([id, r]) => ({ id, data: r.data }));
 }
-/** Bỏ dấu xoá cũ hơn 90 ngày cùng các dòng sổ của dòng đó. `now` (ms) truyền vào.
- *  Giới hạn: dòng `put` CŨ HƠN dấu xoá tới sau khi đã dọn sẽ làm dòng sống lại — chấp nhận khi máy nào cũng
- *  đồng bộ ít nhất mỗi 90 ngày; nếu không, cần "mốc đã dọn" do máy chủ giữ. */
 export function compactTombstones(state, now) {
     const limit = now - TOMBSTONE_KEEP_DAYS * 24 * 3600 * 1000;
-    const drop = new Set(); // "table\u0000row_id"
+    const drop = new Set();
     for (const [table, rows] of state.tables) {
         for (const [id, r] of rows)
             if (r.deleted && decode(r.hlc).wall < limit)
@@ -152,7 +136,6 @@ export function compactTombstones(state, now) {
             applyOp(s, op);
     return s;
 }
-/** JSON với khoá sắp xếp: cùng dữ liệu → cùng chuỗi, từng byte. */
 export function stableStringify(v) {
     if (v === null || typeof v !== 'object')
         return JSON.stringify(v);
@@ -164,7 +147,6 @@ export function stableStringify(v) {
         .map((k) => `${JSON.stringify(k)}:${stableStringify(v[k])}`)
         .join(',')}}`;
 }
-/** Chuỗi chuẩn của cả trạng thái (sổ + bảng) để so từng byte. */
 export function serialize(state) {
     const ops = [...state.ops.values()]
         .sort((x, y) => (x.op_id < y.op_id ? -1 : x.op_id > y.op_id ? 1 : 0))

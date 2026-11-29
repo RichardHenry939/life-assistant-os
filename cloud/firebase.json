@@ -1,5 +1,0 @@
-{
-  "functions": [
-    { "source": "functions", "codebase": "uc2", "ignore": ["node_modules", ".git", "*.log"] }
-  ]
-}

@@ -1,5 +1,3 @@
-// Khung i18n nhẹ: tiếng Việt là văn bản gốc trong HTML/JS; tiếng Anh = thay chữ khớp NGUYÊN VĂN trong các phần chính (điều hướng, tiêu đề tab, nút chung, Cài đặt).
-// Đi tắt: chưa dịch nội dung động (thẻ, thông báo, dữ liệu); thêm từ vào EN khi cần. Đổi lại vi thì tải lại trang.
 export const EN = {
   'Thời khoá biểu': 'Timetable', 'Thời khoá biểu toàn kỳ': 'Semester timetable', 'Ví thời gian': 'Time wallet', 'Học tập': 'Study', 'Ngoại khoá': 'Activities',
   'Học bổng & Hành chính': 'Scholarships & Admin', 'Tài liệu': 'Documents', 'Trợ lý': 'Assistant', 'Cài đặt': 'Settings',
@@ -17,9 +15,11 @@ export const EN = {
   'Giờ ngủ': 'Sleep hours', 'Khung ăn': 'Meal times', 'Ngủ sớm': 'Early night', 'Khối trang chủ': 'Home blocks', 'Khoá API': 'API keys', 'Dữ liệu trên máy': 'Local data',
   'Không chỉnh ở đây (chốt an toàn)': 'Not editable here (safety locks)', 'có hiệu lực ngay': 'applies now', 'chờ dịch vụ': 'waiting for service',
   'Đang chờ dữ liệu': 'Waiting for data', 'Đang chờ máy chủ': 'Waiting for server',
+  'Lịch và thời gian': 'Schedule & time', 'Lịch trong ngày': 'Today’s schedule', 'Việc cần làm hôm nay': 'To do today', 'Sự kiện': 'Events', 'Công việc': 'Tasks',
+  'Hôm nay': 'Today', 'Môn học': 'Courses', 'Dịch vụ': 'Services', 'Danh sách học bổng': 'Scholarships', 'Đường tới tốt nghiệp': 'Road to graduation',
+  'Xem tất cả sự kiện': 'See all events', 'Xem tất cả học bổng': 'See all scholarships', 'Mở thời khoá biểu': 'Open timetable', 'Giới thiệu và cài đặt': 'About & settings',
 };
 
-/** Thay chữ khớp nguyên văn trong vùng `root` (mặc định cả trang). Chỉ text node, không đụng thuộc tính / mã. */
 export function apply(lang, root = document.body) {
   if (lang !== 'en' || !root) return;
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);

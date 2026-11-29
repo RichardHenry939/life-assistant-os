@@ -1,32 +1,18 @@
-// Ví thời gian. Luật suy từ đặc tả + bộ ví dụ; chỗ bản cũ có vẻ sai được giữ để khớp ví dụ (`vectors/KHAC-BIET.md` mục wallet).
-// Mọi hàm sửa trạng thái `st` TẠI CHỖ, nhận `WalletCtx` (giờ hiện tại, bộ sinh id, nơi nhận tín hiệu chặn); không đọc đồng hồ.
-// Đi tắt: id sổ do `ctx.newId` sinh; sổ đồng bộ cần id xác định (`f:<session>:<k>`, `d:<deadline>:<lần>`) — việc của lớp kho.
 import { DAY_MIN, TZ_OFFSET_MIN, type Day, addDays, dayOfInstant, hmToMin, weekday } from '../time/clock.ts';
 import { type QuietConfig, DEFAULT_QUIET, isNight, nightStart } from '../time/quiet.ts';
 import { instantOf } from '../time/instant.ts';
 
-// ---------- hằng số (một nơi duy nhất) ----------
-/** Khối tập trung (phút). */
 export const FOCUS_MIN = 25;
-/** Quãng nghỉ giữa hai khối (phút). */
 export const BREAK_MIN = 5;
-/** Mỗi khối 25 phút trọn được cộng (phút ví). */
 export const BLOCK_REWARD = 5;
-/** Hoàn tất một hạn được cộng (phút ví). */
 export const DEADLINE_REWARD = 15;
-/** Giải trí tối đa mỗi lần (phút). */
 export const FUN_MAX = 20;
-/** Tổng phiên tập trung cho phép (phút). */
 export const TOTAL_MIN = 5;
 export const TOTAL_MAX = 480;
-/** Tín hiệu "giữ chặn" lúc người dùng tự dừng kéo dài thêm chừng này sau giờ hết phiên dự kiến (phút). */
 export const HOLD_GRACE_MIN = 5;
-/** Phiên điện thoại ngắn hơn chừng này (giây) thì bỏ. */
 export const PHONE_MIN_S = 60;
-/** Độ dài tối đa của tên môn / tên hạn ghi vào sổ (ký tự). */
 export const TEXT_MAX = 120;
 
-// ---------- kiểu dữ liệu ----------
 export type Iso = string;
 export type PauseSpan = [Iso, Iso];
 
@@ -42,9 +28,7 @@ export interface FocusActive {
   forced?: string;
   pauses?: PauseSpan[];
   credited?: number;
-  /** Phiên do ngày tập trung mở: `true` hoặc ngày tập trung. */
   day?: boolean | Day;
-  /** Cờ của bộ luật màu, ví chỉ xoá khi tiếp tục. */
   auto?: string;
 }
 
@@ -89,19 +73,15 @@ export interface WalletState {
   held: FocusActive | null;
   ledger: LedgerRow[];
   sessions: SessionRow[];
-  /** id phiên điện thoại đã nhận → lúc nhận (chống nhận lặp). */
   phone_seen?: Record<string, Iso>;
 }
 
-/** Tín hiệu cho bộ chặn: [đang chặn?, chặn tới lúc nào (null = gỡ)]. */
 export type Signal = [boolean, Iso | null];
 
 export interface WalletCtx {
   now: Date;
   newId: () => string;
-  /** Nơi nhận tín hiệu chặn; bỏ trống thì không ghi. */
   signals?: Signal[];
-  /** Giờ đêm (chỉ `mergePhone` dùng). Mặc định: cài đặt mặc định của lõi. */
   quiet?: QuietConfig;
 }
 
@@ -123,16 +103,14 @@ export function empty(): WalletState {
   return { active: null, held: null, ledger: [], sessions: [] };
 }
 
-// ---------- thời gian ----------
 function ms(x: Iso): number {
-  const t = instantOf(x); // thiếu múi giờ → TzError
+  const t = instantOf(x);
   if (Number.isNaN(t)) throw new WalletError(`thời điểm không hợp lệ: ${x}`);
   return t;
 }
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0');
 
-/** Chuỗi ISO theo GMT+7, kiểu `datetime.isoformat()` của Python (giây; có phần lẻ thì 6 chữ số). */
 export function iso(t: number): Iso {
   const d = new Date(t + TZ_OFFSET_MIN * 60000);
   const frac = d.getUTCMilliseconds() ? `.${pad(d.getUTCMilliseconds(), 3)}000` : '';
@@ -142,27 +120,20 @@ export function iso(t: number): Iso {
   );
 }
 
-/** 00:00 GMT+7 của ngày `d` (mili giây). */
 function dayStartMs(d: Day): number {
   return instantOf(`${d}T00:00:00Z`) - TZ_OFFSET_MIN * 60000;
 }
 
 const dayOf = (t: number): Day => dayOfInstant(new Date(t));
 
-/**
- * Thời điểm ghi sổ cho phần chốt tại `t`: đúng 00:00 thì lùi 1 giây về ngày cũ (phiên [bắt đầu, 00:00) thuộc ngày cũ).
- * Đi tắt: dùng 23:59:59 thay cho cột "ngày của dòng sổ" riêng; đủ cho `funGate` và `stats` (lọc theo ngày của `at`).
- */
 function oldDay(t: number): number {
   return t === dayStartMs(dayOf(t)) ? t - 1000 : t;
 }
 
-/** 00:00 của ngày ngay sau ngày chứa `t`. */
 function nextMidnight(t: number): number {
   return dayStartMs(addDays(dayOf(t), 1));
 }
 
-/** `int()` của Python cho số hoặc chuỗi số nguyên; còn lại null. */
 function pyInt(x: unknown): number | null {
   if (typeof x === 'number' && Number.isFinite(x)) return Math.trunc(x);
   if (typeof x === 'string' && /^\s*[+-]?\d+\s*$/.test(x)) return Number.parseInt(x, 10);
@@ -171,10 +142,8 @@ function pyInt(x: unknown): number | null {
 
 const cut120 = (s: string) => Array.from(s).slice(0, TEXT_MAX).join('');
 
-// ---------- kế hoạch 25 + 5 ----------
 export type Phase = ['focus' | 'break', number];
 
-/** Chia tổng phút thành khối tập trung 25 phút xen quãng nghỉ 5 phút; phần dư cắt ở cuối. */
 export function plan(totalMin: number): Phase[] {
   const out: Phase[] = [];
   let left = totalMin;
@@ -202,7 +171,6 @@ export interface Progress {
   paused: boolean;
 }
 
-/** Tiến độ theo số giây đã chạy (đã trừ dừng) của một phiên `totalMin` phút. */
 function walk(totalMin: number, elapsed: number): Omit<Progress, 'elapsed_s' | 'paused'> {
   const ph = plan(totalMin);
   let t = 0;
@@ -245,7 +213,6 @@ function walk(totalMin: number, elapsed: number): Omit<Progress, 'elapsed_s' | '
   };
 }
 
-/** Thời điểm tính tiến độ: lúc bắt đầu dừng (nếu đang dừng và không ở tương lai), không thì `t`. */
 function effectiveEnd(a: FocusActive, t: number): number {
   if (a.paused_at) {
     const p = ms(a.paused_at);
@@ -259,44 +226,36 @@ function progressAt(a: FocusActive, t: number): Progress {
   return { elapsed_s: elapsed, ...walk(a.total, elapsed), paused: Boolean(a.paused_at) };
 }
 
-/** Tiến độ phiên tập trung đang chạy; không có (hoặc đang giải trí) thì null. */
 export function progress(st: WalletState, ctx: WalletCtx): Progress | null {
   const a = st.active;
   if (!a || a.type !== 'focus') return null;
   return progressAt(a, ctx.now.getTime());
 }
 
-// ---------- tín hiệu chặn ----------
 function emit(ctx: WalletCtx, s: Signal): void {
   ctx.signals?.push(s);
 }
 
-/** Giờ hết phiên dự kiến nếu chạy liền từ giờ (đã cộng phần dừng xong). */
 function runUntil(a: FocusActive): number {
   return ms(a.start) + a.total * 60000 + (a.paused_s || 0) * 1000;
 }
 
-/** Tín hiệu giữ chặn khi người dùng tự dừng: hết phiên dự kiến nếu tiếp tục ngay bây giờ, cộng 5 phút. */
 function holdUntil(a: FocusActive, now: number): number {
   const pausedFor = a.paused_at ? Math.max(0, now - ms(a.paused_at)) : 0;
   return runUntil(a) + pausedFor + HOLD_GRACE_MIN * 60000;
 }
 
-// ---------- sổ cái ----------
 function add(st: WalletState, ctx: WalletCtx, at: number, kind: LedgerKind, min: number, ref: string, note: string): LedgerRow {
   const row: LedgerRow = { id: ctx.newId(), at: iso(at), kind, min, ref, note };
   st.ledger.push(row);
   return row;
 }
 
-/** Số dư = tổng phút trong sổ (được phép âm). */
 export function balance(st: WalletState): number {
   return st.ledger.reduce((s, r) => s + r.min, 0);
 }
 
-// ---------- phiên tập trung ----------
 export function startFocus(st: WalletState, totalMin: number, subject: string | null, ctx: WalletCtx): FocusActive {
-  // Chỉ nhận số (bản cũ nhận cả chuỗi '30' qua int()).
   const total = typeof totalMin === 'number' && Number.isFinite(totalMin) ? Math.trunc(totalMin) : null;
   if (total === null || total < TOTAL_MIN || total > TOTAL_MAX) throw new WalletError(MSG.total);
   if (st.active) throw new WalletError(MSG.busy);
@@ -315,11 +274,6 @@ export function startFocus(st: WalletState, totalMin: number, subject: string | 
   return a;
 }
 
-/**
- * Tạm dừng. `forced` (lý do UC dừng: giờ ăn, giờ thể dục...) luôn tính là UC dừng.
- * Người dùng tự dừng → giữ chặn; UC dừng → gỡ chặn. UC dừng đè lên lúc người dùng đang tự dừng: đổi sang UC dừng,
- * giữ nguyên lúc bắt đầu dừng.
- */
 export function pause(st: WalletState, ctx: WalletCtx, forced: string | null = null, by: 'user' | 'uc' = 'user'): null {
   const a = st.active;
   if (!a || a.type !== 'focus') return null;
@@ -359,10 +313,6 @@ export interface EndResult {
   reward: number;
 }
 
-/**
- * Chốt một phiên tập trung tại `end`: ghi `sessions`, cộng phần thưởng còn thiếu. Ghi sổ lúc `now`; phiên bị chốt
- * sớm (`cut`) thì ghi sổ lúc `end`, về ngày cũ (bản cũ ghi lúc `now`).
- */
 function finalize(st: WalletState, a: FocusActive, end: number, ctx: WalletCtx, cut: string | null): EndResult {
   const pauses: PauseSpan[] = [...(a.pauses ?? [])];
   if (a.paused_at && ms(a.paused_at) < end) pauses.push([a.paused_at, iso(end)]);
@@ -380,7 +330,7 @@ function finalize(st: WalletState, a: FocusActive, end: number, ctx: WalletCtx, 
     pauses,
   };
   if (cut) s.cut = cut;
-  if (a.day) s.day = a.day; // chép nguyên giá trị
+  if (a.day) s.day = a.day;
   st.sessions.push(s);
   if (reward > 0) {
     const note = [`${blocks} khối ${FOCUS_MIN} phút`, a.subject, cut ?? ''].filter(Boolean).join(' · ');
@@ -389,10 +339,6 @@ function finalize(st: WalletState, a: FocusActive, end: number, ctx: WalletCtx, 
   return { blocks, reward };
 }
 
-/**
- * Kết thúc phiên tập trung. Không có `at`: chỉ được khi phiên đã hết giờ (không huỷ được).
- * Có `at` (hệ thống chốt sớm: giờ ngủ, hết ngày, ...): chốt tại `at`, ghi lý do `cut`.
- */
 export function endFocus(st: WalletState, ctx: WalletCtx, at: Iso | null = null, cut = 'hết ngày'): EndResult {
   const a = st.active;
   if (!a || a.type !== 'focus') throw new WalletError(MSG.noFocus);
@@ -409,7 +355,6 @@ export function endFocus(st: WalletState, ctx: WalletCtx, at: Iso | null = null,
   return r;
 }
 
-/** Chốt phiên đang bị giữ (trong lúc giải trí). Luôn ghi lý do `cut`. */
 export function endHeld(st: WalletState, ctx: WalletCtx, at: Iso | null = null, cut = 'hết ngày'): EndResult | null {
   const h = st.held;
   if (!h) return null;
@@ -419,7 +364,6 @@ export function endHeld(st: WalletState, ctx: WalletCtx, at: Iso | null = null, 
   return r;
 }
 
-/** Cộng NGAY các khối 25 phút vừa trọn (không chờ hết phiên). Trả số khối mới cộng. */
 export function creditBlocks(st: WalletState, ctx: WalletCtx): number {
   const a = st.active;
   if (!a || a.type !== 'focus') return 0;
@@ -432,11 +376,6 @@ export function creditBlocks(st: WalletState, ctx: WalletCtx): number {
   return fresh;
 }
 
-// ---------- giải trí ----------
-/**
- * Chống lạm dụng: lần giải trí đầu trong ngày dùng ngay; từ lần 2 phải tích luỹ (sau lần trước) ít nhất
- * nửa số phút lần trước đã dùng. Trả [được mở?, còn thiếu bao nhiêu phút].
- */
 export function funGate(st: WalletState, ctx: WalletCtx): [boolean, number] {
   const today = dayOfInstant(ctx.now);
   let last = -1;
@@ -455,7 +394,6 @@ export function funGate(st: WalletState, ctx: WalletCtx): [boolean, number] {
   return miss > 0 ? [false, miss] : [true, 0];
 }
 
-/** Bắt đầu giải trí: chỉ GIỮ phiên tập trung (không kết thúc), gỡ chặn. Trần = min(20, số dư). */
 export function startFun(st: WalletState, ctx: WalletCtx): FunActive {
   if (st.active?.type === 'fun') throw new WalletError(MSG.busy);
   const bal = balance(st);
@@ -482,7 +420,6 @@ export interface FunResult {
   resumed: boolean;
 }
 
-/** Kết thúc giải trí: trừ ví theo phút thật (làm tròn lên, không quá trần); phiên đang giữ quay lại. */
 export function endFun(st: WalletState, ctx: WalletCtx, bookAt: number | null = null): FunResult {
   const f = st.active;
   if (!f || f.type !== 'fun') throw new WalletError(MSG.noFun);
@@ -499,15 +436,12 @@ export function endFun(st: WalletState, ctx: WalletCtx, bookAt: number | null = 
   return { spent, resumed: true };
 }
 
-// ---------- hạn ----------
-/** Hoàn tất một hạn: +15, một lần mỗi hạn (đã thu hồi thì được cộng lại). */
 export function creditDeadline(st: WalletState, dlId: string | null, name: string | null, ctx: WalletCtx): LedgerRow | null {
   if (!dlId) return null;
   if (st.ledger.some((r) => r.kind === 'deadline' && r.ref === dlId && !r.revoked)) return null;
   return add(st, ctx, ctx.now.getTime(), 'deadline', DEADLINE_REWARD, dlId, cut120(name ?? ''));
 }
 
-/** Bỏ hoàn tất: thu hồi đúng (các) dòng cộng của hạn đó. Không kiểm số dư (cho phép âm). */
 export function revokeDeadline(st: WalletState, dlId: string | null, ctx: WalletCtx): LedgerRow[] {
   const out: LedgerRow[] = [];
   for (const r of [...st.ledger]) {
@@ -518,11 +452,6 @@ export function revokeDeadline(st: WalletState, dlId: string | null, ctx: Wallet
   return out;
 }
 
-// ---------- hết ngày ----------
-/**
- * Hết ngày: phiên (tập trung, đang giữ, giải trí) bắt đầu hôm trước chốt tại 00:00. Phiên đang giữ mà không có
- * giải trí (dữ liệu mồ côi) thì đưa về `active`.
- */
 export function dayCut(st: WalletState, ctx: WalletCtx): EndResult | FunResult | null {
   const now = ctx.now.getTime();
   if (!st.active && st.held) {
@@ -534,33 +463,27 @@ export function dayCut(st: WalletState, ctx: WalletCtx): EndResult | FunResult |
   const today = dayOf(now);
   const stale = (x: { start: Iso }) => {
     const d = dayOf(ms(x.start));
-    return d < today; // bỏ mốc DAY_RULE_FROM của bản cũ
+    return d < today;
   };
   if (st.held && stale(st.held)) endHeld(st, ctx, iso(nextMidnight(ms(st.held.start))), 'hết ngày');
   const a = st.active;
   if (!a || !stale(a)) return null;
   const mid = nextMidnight(ms(a.start));
-  // Giải trí qua 00:00 trừ tới 00:00, ghi sổ về ngày cũ (bản cũ ghi lúc 00:00 ngày mới → `funGate` hôm sau
-  // tưởng đã có lần giải trí trong ngày).
   if (a.type === 'fun') return endFun(st, { ...ctx, now: new Date(Math.min(now, mid)) }, oldDay(Math.min(now, mid)));
   return endFocus(st, ctx, iso(mid), 'hết ngày');
 }
 
-// ---------- bốn hàm cho vòng phút (bản cũ `wallet.by_user / hold_signal / _left_s / view`) ----------
 
-/** Phiên đang do người dùng tự dừng (bản cũ `wallet.by_user`). */
 export function byUser(a: Active | null | undefined): boolean {
   return Boolean(a && a.type === 'focus' && a.paused_at && a.paused_by === 'user');
 }
 
-/** Gia hạn tín hiệu chặn khi người dùng tự dừng (bản cũ `wallet.hold_signal`): cùng công thức `holdUntil`. */
 export function holdSignal(st: WalletState, ctx: WalletCtx): void {
   const a = st.active;
   if (!a || a.type !== 'focus') return;
   emit(ctx, [true, iso(holdUntil(a, ctx.now.getTime()))]);
 }
 
-/** Số giây còn lại của cả phiên (bản cũ `wallet._left_s`); 0 nếu không có phiên tập trung. */
 export function leftS(st: WalletState, ctx: WalletCtx): number {
   const a = st.active;
   const p = progress(st, ctx);
@@ -568,11 +491,6 @@ export function leftS(st: WalletState, ctx: WalletCtx): number {
   return Math.max(0, a.total * 60 - p.elapsed_s);
 }
 
-/**
- * Chốt những gì đã đến hạn (bản cũ `wallet.view`): hết ngày (`dayCut`); giải trí hết trần thì kết thúc;
- * phiên tập trung thì cộng ngay khối vừa trọn, hết giờ thì chốt. Một lượt, không lặp: giải trí vừa kết thúc
- * trả phiên đang giữ về thì phiên đó chờ lượt phút sau (đúng bộ ví dụ).
- */
 export function settle(st: WalletState, ctx: WalletCtx): void {
   dayCut(st, ctx);
   const a = st.active;
@@ -585,8 +503,6 @@ export function settle(st: WalletState, ctx: WalletCtx): void {
   if (progress(st, ctx)?.done) endFocus(st, ctx);
 }
 
-// ---------- cho đồng hồ và thống kê ----------
-/** Các đoạn đã tập trung (trừ lúc dừng) trong hôm nay, tới `now`. */
 export function spansToday(st: WalletState, ctx: WalletCtx): [Iso, Iso][] {
   const now = ctx.now.getTime();
   const d0 = dayStartMs(dayOf(now));
@@ -624,7 +540,6 @@ export interface StatRow {
   spent: number;
 }
 
-/** Thống kê từ đầu ngày / đầu tuần (thứ Hai) / đầu tháng tới nay. Phiên đang chạy không tính. */
 export function stats(st: WalletState, ctx: WalletCtx): { ngay: StatRow; tuan: StatRow; thang: StatRow } {
   const today = dayOfInstant(ctx.now);
   const from = (d: Day): StatRow => {
@@ -646,7 +561,6 @@ export function stats(st: WalletState, ctx: WalletCtx): { ngay: StatRow; tuan: S
   return { ngay: from(today), tuan: from(addDays(today, -weekday(today))), thang: from(`${today.slice(0, 8)}01`) };
 }
 
-// ---------- phiên bấm trên điện thoại ----------
 export interface PhoneRow {
   id?: unknown;
   start?: unknown;
@@ -655,13 +569,6 @@ export interface PhoneRow {
   subject?: unknown;
 }
 
-/**
- * Gộp phiên tập trung bấm trên điện thoại (gửi lên lúc có mạng). Mỗi id nhận một lần (`phone_seen`).
- * Tổng kẹp vào TOTAL_MIN–TOTAL_MAX (5–480) phút; bỏ phiên bắt đầu trong giờ đêm; cắt ở giờ ngủ của ngày bắt đầu; phần chồng
- * với phiên đã có thì cắt (cắt đầu thì trừ số phút bị cắt khỏi tổng); còn dưới 60 giây thì bỏ. Chỉ phiên được nhận mới
- * vào `phone_seen` (bản cũ đánh dấu trước khi kiểm). Phần thưởng ghi "CHƯA XÁC NHẬN".
- * Trả id đã xử lý (để điện thoại xoá — kể cả phiên bị bỏ, vì gửi lại cũng bị bỏ) và số phiên nhận.
- */
 export function mergePhone(st: WalletState, rows: readonly PhoneRow[], ctx: WalletCtx): { ids: string[]; nhan: number } {
   const seen = (st.phone_seen ??= {});
   const cfg = ctx.quiet ?? DEFAULT_QUIET;
@@ -676,7 +583,7 @@ export function mergePhone(st: WalletState, rows: readonly PhoneRow[], ctx: Wall
     const rid = String(r.id);
     ids.push(rid);
     if (rid in seen) continue;
-    let total = Math.min(TOTAL_MAX, Math.max(TOTAL_MIN, raw)); // kẹp 5–480
+    let total = Math.min(TOTAL_MAX, Math.max(TOTAL_MIN, raw));
     let a = start;
     let b = Math.min(end, start + total * 60000);
     if (isNight(new Date(a), cfg)) continue;
@@ -689,8 +596,6 @@ export function mergePhone(st: WalletState, rows: readonly PhoneRow[], ctx: Wall
       else if (a < s && s < b) b = s;
     }
     if (b - a < PHONE_MIN_S * 1000) continue;
-    // Cắt đầu thì trừ số phút bị cắt (làm tròn lên: không cộng thừa). Đi tắt: tổng còn lại có thể dưới 5 phút
-    // (vd phiên 5 phút bị cắt 4) — vẫn nhận nếu còn ≥ 60 giây; không kẹp lại sau khi trừ.
     total -= Math.ceil((a - start) / 60000);
     seen[rid] = iso(now);
     const p = walk(total, (b - a) / 1000);

@@ -8,7 +8,6 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/** Địa chỉ máy chủ UC mới (http://100.x:8420), mã thiết bị, kênh thông báo và bản dữ liệu cuối cùng (cho widget khi mất mạng). */
 final class Store {
     static final String TOKEN_HEADER = "X-UC-Token";
     private static SharedPreferences p(Context c) { return c.getSharedPreferences("uc2", Context.MODE_PRIVATE); }
@@ -21,7 +20,6 @@ final class Store {
     static boolean validToken(String t) { return t != null && t.matches("[A-Za-z0-9_-]{32,128}"); }
     static boolean validTopic(String t) { return t != null && t.matches("[A-Za-z0-9_-]{8,64}"); }
 
-    /** Ô bỏ trống = giữ giá trị cũ; sai dạng -> trả lời lỗi, không lưu gì. */
     static String save(Context c, String server, String token, String topic) {
         SharedPreferences.Editor e = p(c).edit();
         if (server != null && !server.trim().isEmpty()) { if (!validServer(server.trim())) return "Địa chỉ phải dạng http://100.x.y.z:8420"; e.putString("server", server.trim()); }
@@ -41,13 +39,10 @@ final class Store {
     static void put(Context c, String k, String v) { p(c).edit().putString("x:" + k, v).apply(); }
     static void putL(Context c, String k, long v) { p(c).edit().putLong("x:" + k, v).apply(); }
 
-    /** GET một đường đọc của máy chủ (luồng nền). Trả {"code":..,"body":..}; 200 thì lưu bản đệm. */
     static String get(Context c, String path) { return call(c, path, null); }
 
-    /** POST JSON (vị trí, nhiệm vụ dậy). Không lưu đệm: câu trả lời chỉ đúng cho lần gửi đó. */
     static String post(Context c, String path, String json) { return call(c, path, json == null ? "{}" : json); }
 
-    /** GET nhị phân (ảnh) tối đa `max` byte; trả {kiểu, dữ liệu} hoặc null (lỗi / không 200 / quá cỡ). Không lưu đệm ở đây. */
     static Object[] bytes(Context c, String path, int max) {
         String s = server(c), t = p(c).getString("token", "");
         if (s.isEmpty() || t.isEmpty()) return null;
@@ -90,7 +85,6 @@ final class Store {
                 body = out.toString("UTF-8");
                 if (json == null) p(c).edit().putString("c:" + path, body).putLong("at", System.currentTimeMillis()).apply();
             } else {
-                // Thân lỗi JSON (vd {error, ly_do}) để app hiện đúng lý do máy chủ từ chối; không lưu đệm.
                 InputStream in = h.getErrorStream();
                 if (in != null) {
                     ByteArrayOutputStream out = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n;

@@ -1,17 +1,11 @@
-// Lớp màu của một thời điểm; thứ tự thắng: xanh biển > vàng > đỏ > tím > trắng. Xanh lá / xám là lớp phủ, không ở đây.
-// Mọi nguồn là dữ liệu nơi gọi truyền vào: lõi không đọc tệp, không gọi mạng, không đọc đồng hồ.
-// Đi tắt (khớp bản cũ): so giờ bằng 'HH:MM' cắt từ ISO, không quy múi — nguồn khác +07:00 phải quy trước; buổi qua 00:00 không xanh sau nửa đêm.
 import { dayOfInstant, minToHm, minuteOfDay } from "../time/clock.js";
 import { instantOf } from "../time/instant.js";
 import { DEFAULT_MEALS, mealsOf } from "../time/meals.js";
 import { DEFAULT_QUIET, isNight, label } from "../time/quiet.js";
-/** Thứ tự thắng, cái đầu thắng; `colorNow` duyệt đúng thứ tự này. */
 export const COLOR_ORDER = ['blue', 'yellow', 'red', 'purple', 'white'];
 const MEAL_LABEL = { breakfast: 'ăn sáng', lunch: 'ăn trưa', dinner: 'ăn tối' };
 const hmOf = (s) => s.slice(11, 16);
-/** Ngoại khoá đã đăng ký tô xanh biển như buổi học. */
 const BLUE_KIND = { Class: 'học', Exam: 'thi', Activity: 'ngoại khoá' };
-/** Lịch có thể chứa cả hoạt động chỉ đang mở đăng ký, nên `Activity` cần cờ `registered: true`. */
 function blueEvent(events, today, hm) {
     for (const e of events) {
         const st = String(e.start ?? '');
@@ -32,7 +26,6 @@ function blueEvent(events, today, hm) {
     }
     return null;
 }
-/** Giống bản cũ: "NGHỈ" phân biệt hoa thường; lượt đi bộ đang mở = đỏ bất kể đã bao lâu. */
 export function colorNow(now, inp) {
     const quiet = inp.quiet ?? DEFAULT_QUIET;
     const today = dayOfInstant(now);

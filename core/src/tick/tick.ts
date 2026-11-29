@@ -1,6 +1,3 @@
-// Luật phiên tập trung theo màu, chạy mỗi phút; trạng thái `WalletState` sửa tại chỗ, màu là tham số, thông báo đẩy vào `ctx.notices`.
-// Vàng → kết thúc phiên, giải trí cũng kết thúc (KHÁC bản cũ); đỏ / tím → UC tạm dừng, gỡ chặn, hết màu tự tiếp; xanh biển, trắng → chạy tiếp.
-// Đi tắt: ngày tập trung trong vòng phút không có ví dụ: lõi nhận móc `hooks.enforce` và trả 'idle' khi không có phiên.
 import {
   type FocusActive,
   type Signal,
@@ -20,15 +17,11 @@ import {
 } from '../wallet/wallet.ts';
 import { type Color } from '../colors/colors.ts';
 
-/** Phiên tập trung kèm hai cờ của bộ luật màu. */
 export type TickActive = FocusActive & {
-  /** Pha đã báo gần nhất, dạng 'focus0', 'break1', ... */
   phase_seen?: string;
-  /** Người dùng đang tự dừng lúc UC dừng đè (đỏ): hết đỏ thì trả về "bạn tự dừng". */
   user_held?: boolean;
 };
 
-/** Thông báo cho vỏ gửi: [tiêu đề, nội dung]. */
 export type Notice = [string, string];
 
 export interface TickCtx extends WalletCtx {
@@ -36,12 +29,10 @@ export interface TickCtx extends WalletCtx {
 }
 
 export interface TickHooks {
-  /** Chạy sau khi chốt phiên hết giờ (bản cũ: `focus_day.enforce`). */
   enforce?: (st: WalletState, ctx: TickCtx) => void;
 }
 
 export type TickAction = 'end' | 'held_end' | 'pause' | 'fun_end' | 'resume' | 'hold';
-/** null = không làm gì; 'idle' = không có phiên (nơi gọi chuyển sang ngày tập trung); còn lại = [việc đã làm, lý do]. */
 export type TickRet = null | 'idle' | [TickAction, string];
 
 const MSG = {
@@ -76,22 +67,14 @@ const MSG = {
 
 const notify = (ctx: TickCtx, n: Notice) => ctx.notices?.push(n);
 const emit = (ctx: TickCtx, s: Signal) => ctx.signals?.push(s);
-/** Bỏ phần lẻ giây (bản cũ: `isoformat(timespec='seconds')`). */
 const isoS = (t: number) => iso(Math.floor(t / 1000) * 1000);
 
-// ---------- đổi pha ----------
 
 export interface PhaseResult {
-  /** Thông báo cần gửi (null = không báo). */
   notice: Notice | null;
-  /** Trạng thái vừa đổi (bản cũ lưu tệp ví ở đây). */
   changed: boolean;
 }
 
-/**
- * Đổi pha trong phiên tập trung: vào quãng nghỉ → gỡ chặn + báo; vào khối tập trung → chặn tới hết phiên + báo
- * (trừ khối đầu của phiên mới bắt đầu: đã có thông báo bắt đầu riêng). Ghi pha đã thấy vào `phase_seen`.
- */
 export function phaseSync(st: WalletState, ctx: TickCtx): PhaseResult {
   const a = st.active as TickActive | null;
   const p = progress(st, ctx);
@@ -109,20 +92,16 @@ export function phaseSync(st: WalletState, ctx: TickCtx): PhaseResult {
   return { notice: MSG.focusStart(p.phase_min), changed: true };
 }
 
-// ---------- vòng phút ----------
 
-/** Phiên tập trung đang ở `active` (null nếu không có / đang giải trí). */
 function focusOf(st: WalletState): TickActive | null {
   const a = st.active;
   return a && a.type === 'focus' ? a : null;
 }
 
-/** Đỏ đè lên lúc người dùng tự dừng: nhớ lại (bản cũ `_mark_user`). */
 function markUser(a: TickActive): void {
   if (byUser(a)) a.user_held = true;
 }
 
-/** Một lượt của vòng phút. `color`, `why` là kết quả `colorNow` lúc `ctx.now`. */
 export function tick(st: WalletState, color: Color, why: string, ctx: TickCtx, hooks: TickHooks = {}): TickRet {
   settle(st, ctx);
   hooks.enforce?.(st, ctx);
@@ -137,8 +116,6 @@ export function tick(st: WalletState, color: Color, why: string, ctx: TickCtx, h
   if (color === 'yellow') {
     const a = st.active;
     if (a?.type === 'fun') {
-      // Vào giờ ngủ thì giải trí KẾT THÚC (chỉ trừ phút đã dùng, như đỏ); phiên đang giữ chốt trước,
-      // để `endFun` không trả nó về rồi chạy tiếp trong giờ ngủ.
       const r = endHeld(st, ctx, null, 'giờ ngủ');
       if (r) notify(ctx, MSG.heldEnd(why, r.blocks));
       const { spent } = endFun(st, ctx);
@@ -154,7 +131,7 @@ export function tick(st: WalletState, color: Color, why: string, ctx: TickCtx, h
   if (color === 'red' || color === 'purple') {
     if (color === 'red' && st.active?.type === 'fun') {
       const { spent } = endFun(st, ctx);
-      const back = focusOf(st); // phiên đang giữ vừa về (endFun đổi st.active)
+      const back = focusOf(st);
       if (back) {
         markUser(back);
         pause(st, ctx, why, 'uc');
@@ -173,7 +150,6 @@ export function tick(st: WalletState, color: Color, why: string, ctx: TickCtx, h
     return ['pause', why];
   }
 
-  // Hết tím / đỏ: tự tiếp tục phiên UC đã tự dừng.
   const a = st.active as TickActive | null;
   if (a?.type === 'focus' && a.paused_at && (a.auto === 'red' || a.auto === 'purple') && !byUser(a)) {
     const was = a.auto;
@@ -190,6 +166,6 @@ export function tick(st: WalletState, color: Color, why: string, ctx: TickCtx, h
     notify(ctx, MSG.resume(was));
     return ['resume', was];
   }
-  if (a?.type === 'focus' && a.paused_at && !byUser(a)) emit(ctx, [false, null]); // UC dừng kiểu cũ: giữ gỡ chặn
+  if (a?.type === 'focus' && a.paused_at && !byUser(a)) emit(ctx, [false, null]);
   return null;
 }

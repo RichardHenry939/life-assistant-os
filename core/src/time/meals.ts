@@ -1,5 +1,3 @@
-// Giờ ăn — chỉ định nghĩa Ở ĐÂY (bản cũ chép ở 3 nơi); luật khác (màu, ngủ trưa, ngày tập trung...) phải import từ tệp này.
-// Không có bộ ví dụ bản cũ riêng cho giờ ăn; test là ca tự bịa theo đặc tả.
 import { type DayInput, type HM, dayOfInstant, hmToMin, minuteOfDay, toDay, weekday } from './clock.ts';
 import { type DayModeKind } from './daymode.ts';
 
@@ -12,15 +10,12 @@ export interface MealWindow {
 
 export interface MealConfig {
   breakfast: MealWindow;
-  /** Bữa sáng thứ Bảy, Chủ nhật. */
   breakfastWeekend: MealWindow;
   lunch: MealWindow;
   dinner: MealWindow;
-  /** Bữa tối ngày Camp. */
   dinnerCamp: MealWindow;
 }
 
-/** Mặc định theo đặc tả. Người dùng đổi trong cài đặt. */
 export const DEFAULT_MEALS: MealConfig = {
   breakfast: { start: '06:30', end: '07:30' },
   breakfastWeekend: { start: '06:30', end: '08:00' },
@@ -33,7 +28,6 @@ export interface MealSpan extends MealWindow {
   meal: MealName;
 }
 
-/** Ba bữa của ngày `x`, theo thứ tự trong ngày. Đoạn là [start, end). */
 export function mealsOf(x: DayInput, mode: DayModeKind = 'normal', cfg: MealConfig = DEFAULT_MEALS): MealSpan[] {
   const d = toDay(x);
   const weekend = weekday(d) >= 5;
@@ -46,10 +40,6 @@ export function mealsOf(x: DayInput, mode: DayModeKind = 'normal', cfg: MealConf
   ];
 }
 
-/**
- * Bữa đang diễn ra lúc `at` (null nếu không phải giờ ăn). `mode` là chế độ của ngày chứa `at`.
- * Đi tắt: biên [start, end) là giả định (chưa có ví dụ bản cũ cho giờ ăn); lệch biên thì sửa ở đây, không chép giờ ăn sang chỗ khác.
- */
 export function mealAt(at: Date, mode: DayModeKind = 'normal', cfg: MealConfig = DEFAULT_MEALS): MealName | null {
   const m = minuteOfDay(at);
   for (const s of mealsOf(dayOfInstant(at), mode, cfg)) {

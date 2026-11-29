@@ -1,4 +1,3 @@
-// Điểm vào của lõi. Lõi không gọi mạng, không đọc đồng hồ hệ thống; giờ hiện tại luôn là tham số.
 export * as colors from './colors/index.ts';
 export * as confirm from './confirm/index.ts';
 export * as exam from './exam/index.ts';

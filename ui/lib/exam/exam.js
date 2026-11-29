@@ -1,14 +1,9 @@
-// Ôn thi: tự bật ngày tập trung D-2/D-1, việc ôn thi hằng ngày.
-// Phần riêng trường là tham số: môn tính cho ngày tập trung (`counts`), môn miễn ôn (`rule`).
 import {} from "../time/clock.js";
-/** Ngày trước thi tự bật ngày tập trung: D-1 và D-2. Ngày thi (D-0) không bật. */
 export const DAYS_BEFORE = [1, 2];
 const str = (x) => (x === null || x === undefined || x === '' ? '' : String(x));
-/** Mã môn: phần đầu của `notes` trước " · ". */
 export function examCode(e) {
     return str(e.notes).split(' · ')[0].trim();
 }
-/** Tên môn: tiêu đề bỏ tiền tố "Thi:" / "Thi GK:". */
 export function examName(e) {
     return str(e.title).replace(/^Thi( GK)?:\s*/u, '').trim();
 }
@@ -33,7 +28,6 @@ const byStart = (a, b) => {
     const y = str(b.start);
     return x < y ? -1 : x > y ? 1 : 0;
 };
-/** Các kỳ thi (đã lọc `counts`) GẦN NHẤT mà hôm nay là D-1 / D-2 của chúng; không có → []. */
 export function upcoming(today, evs, counts = ALL) {
     const d0 = dayNum(today);
     let near = null;
@@ -49,11 +43,9 @@ export function upcoming(today, evs, counts = ALL) {
     }
     return out;
 }
-/** Hôm nay có thi môn được tính không (D-0)? Ngày thi không tự bật ngày tập trung. */
 export function examToday(today, evs, counts = ALL) {
     return evs.filter(counts).some((e) => str(e.start).slice(0, 10) === today);
 }
-/** 'Ôn thi: <môn>, ... (<dd>/<mm>)' nếu hôm nay là ngày trước thi; không → null. */
 export function subject(today, evs, counts = ALL) {
     const ex = upcoming(today, evs, counts);
     if (ex.length === 0)
@@ -65,10 +57,6 @@ export function subject(today, evs, counts = ALL) {
 export function exempt(e, rule = {}) {
     return Boolean((rule.code && rule.code.test(examCode(e))) || (rule.name && rule.name.test(examName(e))));
 }
-/**
- * Việc ôn thi của hôm nay: mỗi môn (khoá = mã, không mã thì tên) có lịch thi từ hôm nay trở đi → một việc,
- * gộp nhiều lịch thi cùng môn lấy buổi gần nhất; bỏ môn được miễn.
- */
 export function review(today, evs, rule = {}) {
     const first = new Map();
     for (const e of evs.filter((x) => !exempt(x, rule)).sort(byStart)) {

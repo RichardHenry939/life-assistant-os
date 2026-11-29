@@ -16,8 +16,6 @@ import android.view.TextureView;
 
 import java.util.Collections;
 
-/** Xem trước camera lên TextureView (Camera2 gốc, không AndroidX). Ảnh chụp / khung đo chuyển động lấy bằng
- *  TextureView.getBitmap nên chỉ cần một luồng ra. */
 final class Cam {
     private final TextureView tv;
     private CameraDevice dev;
@@ -55,7 +53,6 @@ final class Cam {
             Surface sf = new Surface(st);
             m.openCamera(id, new CameraDevice.StateCallback() {
                 @Override public void onOpened(CameraDevice d) {
-                    // close() có thể đã chạy trước khi máy ảnh mở xong -> đóng ngay, không giữ camera.
                     if (closed) { d.close(); return; }
                     dev = d;
                     try {
@@ -100,8 +97,8 @@ final class Cam {
 
     void close() {
         closed = true;
-        try { if (ses != null) ses.close(); } catch (Exception e) { /* đã đóng */ }
-        try { if (dev != null) dev.close(); } catch (Exception e) { /* đã đóng */ }
+        try { if (ses != null) ses.close(); } catch (Exception e) {  }
+        try { if (dev != null) dev.close(); } catch (Exception e) {  }
         ses = null; dev = null;
         if (th != null) { th.quitSafely(); th = null; }
     }

@@ -1,5 +1,3 @@
-// Khối "API miễn phí và tra web" (mục Mô hình AI): trạng thái + ô nhập khoá. Không lưu khoá ở trình duyệt.
-// Ô nhập xoá trắng ngay sau khi gửi (dù lưu được hay không) để khoá không nằm lại trên trang.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

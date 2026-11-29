@@ -1,21 +1,13 @@
-// Ngân sách / giới hạn tần suất cho tầng API miễn phí và tra web; thuần, giờ là tham số `nowMs`, không biết khoá.
-// Khác gate cũ (cố ý): thêm trần theo phút tại máy; không chuyển sang LM Studio; kỳ là chuỗi do vỏ đưa (Gemini: ngày giờ Thái Bình Dương) nên lõi không tính múi giờ mùa hè.
-// Đi tắt: số trong DEFAULT_* là ước, chưa đối chiếu trang Rate limits hiện tại của nhà cung cấp.
 
 export interface BudgetConfig {
-  /** Trần request / kỳ cho từng model; không có thì `defaultPerPeriod`. */
   perPeriod: Readonly<Record<string, number>>;
   defaultPerPeriod: number;
-  /** Trần request / 60 giây tính tại máy. */
   perMinute: Readonly<Record<string, number>>;
   defaultPerMinute: number;
-  /** Từ tỉ lệ này của trần kỳ, lời gọi có ưu tiên ≥ `deferFrom` bị hoãn. */
   softRatio: number;
   deferFrom: number;
-  /** Ưu tiên theo đường gọi: số nhỏ = quan trọng hơn. Không có trong bảng → `unknownPriority`. */
   priority: Readonly<Record<string, number>>;
   unknownPriority: number;
-  /** Model dự phòng khi model chính hết trần / đang nghỉ. */
   fallback: Readonly<Record<string, string>>;
 }
 
@@ -31,7 +23,6 @@ export const GEMINI_BUDGET: BudgetConfig = {
   fallback: { 'gemini-3.5-flash': 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite': 'gemini-3.5-flash' },
 };
 
-/** Tra web: một "model" là nhà cung cấp; kỳ = tháng. */
 export const SEARCH_BUDGET: BudgetConfig = {
   perPeriod: { brave: 1000 },
   defaultPerPeriod: 500,
@@ -50,11 +41,8 @@ export interface ModelUsage {
   promptTokens: number;
   outputTokens: number;
   deferred: number;
-  /** Mốc (ms) các request trong 60 giây gần nhất. */
   recent: number[];
-  /** Nghỉ tới mốc này (429 quota phút). */
   coolUntil: number;
-  /** Hết quota kỳ (429 quota ngày / tháng) — tự hết khi sang kỳ mới. */
   exhausted: boolean;
 }
 
@@ -70,7 +58,6 @@ export function freshUsage(period: string): Usage {
   return { period, models: {} };
 }
 
-/** Dữ liệu đọc từ kho có thể hỏng / cũ: chuẩn hoá, sang kỳ mới thì về 0. */
 export function normalize(u: unknown, period: string): Usage {
   if (!u || typeof u !== 'object' || (u as Usage).period !== period) return freshUsage(period);
   const out = freshUsage(period);
@@ -100,7 +87,6 @@ export type Verdict =
   | { ok: true; model: string; fallbackFrom: string | null }
   | { ok: false; reason: string; retryAfterMs: number | null };
 
-/** Lý do một model không gọi được lúc này (null = gọi được). */
 function blocked(u: Usage, cfg: BudgetConfig, m: string, prio: number, nowMs: number): { reason: string; retry: number | null } | null {
   const x = get(u, m);
   if (x.exhausted) return { reason: `${m} hết quota kỳ ${u.period}`, retry: null };
@@ -116,7 +102,6 @@ function blocked(u: Usage, cfg: BudgetConfig, m: string, prio: number, nowMs: nu
   return null;
 }
 
-/** Chọn model gọi được: model xin trước, rồi model dự phòng (một bậc). */
 export function decide(u: Usage, cfg: BudgetConfig, model: string, caller: string, nowMs: number): Verdict {
   const prio = priorityOf(cfg, caller);
   const reasons: string[] = [];
@@ -133,7 +118,6 @@ export function decide(u: Usage, cfg: BudgetConfig, model: string, caller: strin
 
 const clone = (u: Usage): Usage => ({ period: u.period, models: Object.fromEntries(Object.entries(u.models).map(([k, v]) => [k, { ...v, recent: [...v.recent] }])) });
 
-/** Ghi một lời gọi ĐÃ GỬI đi (thành công hay lỗi đều tính vào trần — nhà cung cấp cũng tính). Trả bản mới. */
 export function record(u: Usage, model: string, nowMs: number, r: { ok: boolean; promptTokens?: number; outputTokens?: number }): Usage {
   const n = clone(u);
   const x = n.models[model] ?? blank();
@@ -146,7 +130,6 @@ export function record(u: Usage, model: string, nowMs: number, r: { ok: boolean;
   return n;
 }
 
-/** Lời gọi bị hoãn tại máy (không gửi đi). */
 export function recordDeferred(u: Usage, model: string): Usage {
   const n = clone(u);
   const x = n.models[model] ?? blank();
@@ -155,7 +138,6 @@ export function recordDeferred(u: Usage, model: string): Usage {
   return n;
 }
 
-/** Nhà cung cấp trả 429. `kind: 'period'` = hết quota ngày/tháng; `'minute'` = quá tần suất, nghỉ `retryMs` (mặc định 60 s). */
 export function rateLimited(u: Usage, model: string, nowMs: number, kind: 'period' | 'minute', retryMs = MINUTE): Usage {
   const n = clone(u);
   const x = n.models[model] ?? blank();
@@ -167,7 +149,6 @@ export function rateLimited(u: Usage, model: string, nowMs: number, kind: 'perio
 
 export interface ModelSummary { model: string; requests: number; limit: number; usedPct: number; perMinute: number; errors: number; deferred: number; state: 'san_sang' | 'nghi' | 'het_quota' }
 
-/** Tóm tắt cho giao diện / API trạng thái (không có khoá, không có nội dung). */
 export function summary(u: Usage, cfg: BudgetConfig, nowMs: number, models: readonly string[] = []): ModelSummary[] {
   const names = [...new Set([...models, ...Object.keys(u.models)])];
   return names.map((m) => {

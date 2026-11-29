@@ -1,8 +1,5 @@
-// Inbox tài liệu: thêm mục chờ từ TÊN + KÍCH THƯỚC tệp, gợi ý thư mục theo luật, người dùng xếp, Hoàn tác. Lõi thuần; id tự đếm (seq) để tất định.
-// Đi tắt: "trùng" chỉ so tên + kích thước (lõi không đọc tệp; bản cũ băm nội dung) — vỏ đọc được tệp thì truyền mã băm vào.
-// Xếp / Hoàn tác chỉ đổi trạng thái, dời tệp thật là việc của vỏ. Luật gợi ý tự đặt; bảng mã môn → thư mục qua `rules`.
 
-export const MAX_BYTES = 200 * 1024 * 1024;   // theo dòng chữ ô thả bản cũ: "Tối đa 200 MB mỗi file"
+export const MAX_BYTES = 200 * 1024 * 1024;
 export const INBOX = '00 Inbox';
 
 export type Status = 'queued' | 'needs_choice' | 'placed' | 'duplicate' | 'error';
@@ -10,21 +7,20 @@ export type Status = 'queued' | 'needs_choice' | 'placed' | 'duplicate' | 'error
 export interface Prev { status: Status; reason?: string; suggestion?: string }
 export interface Item {
   id: string; name: string; size: number; status: Status;
-  source?: string;            // 'watch' | 'teams' | ... — vỏ tự gắn nhãn, lõi chỉ giữ lại
-  reason?: string;            // vì sao UC chưa chắc
-  suggestion?: string;        // thư mục gợi ý (chọn sẵn trong ô chọn)
-  relPath?: string;           // khi đã xếp: thư mục\tên tệp (tương đối với gốc người dùng chọn)
+  source?: string;
+  reason?: string;
+  suggestion?: string;
+  relPath?: string;
   placedBy?: 'rule' | 'you';
-  rule?: string;              // luật đã dùng khi UC tự xếp
-  dupOf?: string;             // khi trùng: đường dẫn bản đã có
-  prev?: Prev;                // để Hoàn tác
+  rule?: string;
+  dupOf?: string;
+  prev?: Prev;
 }
 export interface State { v: 1; seq: number; folders: string[]; items: Item[] }
 export interface Course { code: string; folder: string }
 export interface Kind { words: string[]; sub: string }
 export interface Rules { courses: Course[]; kinds: Kind[] }
 
-// Từ khoá (đã bỏ dấu, chữ thường) → tên thư mục con. TỰ ĐẶT; chỉ dùng khi thư mục con đó có trong danh sách thư mục.
 export const DEFAULT_KINDS: Kind[] = [
   { words: ['de thi', 'de giua ki', 'de cuoi ki', 'kiem tra', 'giua ki', 'cuoi ki', 'exam'], sub: 'Đề thi - Kiểm tra' },
   { words: ['bai tap', 'lab', 'homework', 'bt'], sub: 'Bài tập' },
@@ -33,14 +29,12 @@ export const DEFAULT_KINDS: Kind[] = [
 
 export function emptyState(folders: string[] = []): State { return { v: 1, seq: 0, folders: [...folders], items: [] }; }
 
-/** Tên tệp không kèm thư mục (chấp nhận cả \ và /), bỏ khoảng trắng hai đầu. */
 export function baseName(raw: unknown): string {
   const s = String(raw ?? '').trim();
   const parts = s.split(/[\\/]/);
   return (parts[parts.length - 1] ?? '').trim();
 }
 
-/** Bỏ dấu tiếng Việt + chữ thường, thay _ - . bằng khoảng trắng (để dò từ khoá). */
 export function fold(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
     .toLowerCase().replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -56,7 +50,6 @@ export function checkFile(f: { name: unknown; size: unknown }): [true, { name: s
   return [true, { name, size }];
 }
 
-/** Mã môn đầu tiên trong tên tệp (2–4 chữ cái + 4 chữ số, không dính chữ/số khác), viết hoa; không có thì null. */
 export function courseCode(name: string): string | null {
   const m = /(?:^|[^A-Za-z0-9])([A-Za-z]{2,4}\d{4})(?![0-9])/.exec(name);
   return m && m[1] ? m[1].toUpperCase() : null;
@@ -64,9 +57,9 @@ export function courseCode(name: string): string | null {
 
 function withKind(base: string, name: string, folders: string[], kinds: Kind[]): string {
   const f = ' ' + fold(name) + ' ';
-  const flat = f.replace(/ /g, '');   // tên viết liền kiểu "BaiTap", "DeThi"
+  const flat = f.replace(/ /g, '');
   const hit = (w: string) => f.includes(' ' + w + ' ') || (w.length >= 3 && f.includes(' ' + w))
-    || (w.includes(' ') && w.length >= 6 && flat.includes(w.replace(/ /g, '')));   // chỉ từ ghép dài, tránh "bt", "lab" dính giữa chữ
+    || (w.includes(' ') && w.length >= 6 && flat.includes(w.replace(/ /g, '')));
   for (const k of kinds) {
     if (k.words.some(hit)) {
       const sub = base + '\\' + k.sub;
@@ -78,7 +71,6 @@ function withKind(base: string, name: string, folders: string[], kinds: Kind[]):
 
 export interface Suggestion { folder: string | null; sure: boolean; rule?: string; reason?: string }
 
-/** Gợi ý thư mục cho một tên tệp. `current` = thư mục môn đang học lúc tệp tới (vỏ tính từ lịch, truyền vào). */
 export function suggest(name: string, folders: string[], rules: Rules, current?: string): Suggestion {
   const code = courseCode(name);
   const course = code ? rules.courses.find((c) => c.code.toUpperCase() === code) : undefined;
@@ -94,7 +86,6 @@ export function suggest(name: string, folders: string[], rules: Rules, current?:
 
 export interface AddResult { state: State; added: string[]; rejected: { name: string; why: string }[] }
 
-/** Thêm các tệp vừa thả / chọn (chỉ TÊN + KÍCH THƯỚC). Chắc → UC tự xếp (Hoàn tác được); chưa chắc → chờ chọn. */
 export function addFiles(st: State, files: { name: unknown; size: unknown }[], rules: Rules, ctx: { current?: string; source?: string } = {}): AddResult {
   let seq = st.seq;
   const items = [...st.items];
@@ -108,7 +99,6 @@ export function addFiles(st: State, files: { name: unknown; size: unknown }[], r
     const id = 'f' + seq;
     const base: Item = { id, name, size, status: 'queued' };
     if (ctx.source) base.source = ctx.source;
-    // Đi tắt: trùng = cùng tên + kích thước với một mục còn trong danh sách (xem đầu tệp).
     const same = items.find((x) => x.name === name && x.size === size && x.status !== 'duplicate' && x.status !== 'error');
     let it: Item;
     if (same) {
@@ -134,7 +124,6 @@ function replaceItem(st: State, it: Item): State {
   return { ...st, items: st.items.map((x) => (x.id === it.id ? it : x)) };
 }
 
-/** Người dùng chọn thư mục cho một mục đang chờ. */
 export function place(st: State, id: string, folder: string): [true, State] | [false, string] {
   const it = st.items.find((x) => x.id === id);
   if (!it) return [false, 'Không thấy mục này.'];
@@ -147,7 +136,6 @@ export function place(st: State, id: string, folder: string): [true, State] | [f
   return [true, replaceItem(st, { ...rest, status: 'placed', placedBy: 'you', relPath: folder + '\\' + it.name, prev })];
 }
 
-/** Hoàn tác một lần xếp (của UC hoặc của bạn): tệp về 00 Inbox, chờ chọn lại, gợi ý = thư mục vừa rời. */
 export function undo(st: State, id: string): [true, State] | [false, string] {
   const it = st.items.find((x) => x.id === id);
   if (!it) return [false, 'Không thấy mục này.'];
@@ -164,7 +152,6 @@ export function counts(st: State): { total: number; waiting: number; placed: num
   return { total: st.items.length, waiting: n('needs_choice'), placed: n('placed'), duplicate: n('duplicate'), queued: n('queued'), error: n('error') };
 }
 
-/** Đọc lại trạng thái từ JSON (kho của vỏ). Hỏng / sai phiên bản → null (vỏ dùng mẫu). */
 export function parseState(j: unknown): State | null {
   if (!j || typeof j !== 'object') return null;
   const o = j as Partial<State>;

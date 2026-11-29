@@ -11,7 +11,6 @@ export const SAMPLE_CATALOG = [
     L('qwen2.5-coder-7b-instruct', 'Q4_K_M', '7B', 7, 'qwen2', 4_683_073_536),
     L('qwen2.5-coder-14b-instruct', 'Q4_K_M', '14B', 14, 'qwen2', 8_988_110_272),
     L('qwen3.6-35b-a3b', 'IQ3_XXS', '35B-A3B', 35, 'qwen35moe', 13_211_155_424),
-    // Kho ghi "64x994M" (cách ghi theo chuyên gia); ước KV dùng tổng ~7B (ƯỚC, chưa đối chiếu tệp).
     L('granite-4.0-h-tiny', 'Q4_K_M', '64x994M', 7, 'granitehybrid', 4_230_976_352),
     { id: 'text-embedding-nomic-embed-text-v1.5', quant: 'Q4_K_M', format: 'GGUF', params: '—', paramsB: 0.137,
         arch: 'nomic-bert', sizeBytes: 84_106_624, kind: 'embedding' },

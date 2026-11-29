@@ -1,4 +1,3 @@
-// Chế độ ngày: Bình thường / Camp / Rest (bảng `day_modes`). Không có bộ ví dụ bản cũ; test là ca tự bịa theo đặc tả.
 import { type Day, type DayInput, addDays, toDay } from './clock.ts';
 
 export type DayModeKind = 'normal' | 'camp' | 'rest';
@@ -6,14 +5,11 @@ export type DayModeKind = 'normal' | 'camp' | 'rest';
 export const CAMP_HOURS_MIN = 1;
 export const CAMP_HOURS_MAX = 14;
 export const CAMP_HOURS_DEFAULT = 6;
-/** Chỉ đặt chế độ cho ngày từ (hôm nay − 7) trở đi. */
 export const DAY_MODE_BACK_DAYS = 7;
 
-/** Một dòng `day_modes`: mỗi ngày đặc biệt một dòng; không có dòng = Bình thường. */
 export interface DayModeRow {
   date: Day;
   mode: DayModeKind;
-  /** Chỉ có nghĩa với Camp (1–14). Bình thường / Rest: null. */
   hours: number | null;
   note?: string;
 }
@@ -23,7 +19,6 @@ export interface DayMode {
   hours: number | null;
 }
 
-/** Chế độ của ngày `x`. Không có dòng → Bình thường. */
 export function modeOf(x: DayInput, rows: readonly DayModeRow[]): DayMode {
   const d = toDay(x);
   const r = rows.find((row) => row.date === d);
@@ -39,10 +34,6 @@ export function isRest(x: DayInput, rows: readonly DayModeRow[]): boolean {
   return modeOf(x, rows).mode === 'rest';
 }
 
-/**
- * Kiểm và chuẩn hoá một lần đặt chế độ. `today` là ngày hiện tại (tham số, lõi không đọc đồng hồ).
- * Lỗi → ném Error có lời giải thích tiếng Việt.
- */
 export function checkDayMode(
   input: { date: DayInput; mode: DayModeKind; hours?: number | null; note?: string },
   today: DayInput,

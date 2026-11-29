@@ -1,5 +1,4 @@
-﻿// Vỏ cửa sổ LifeAOS (Life Assistant OS; thư mục/tác vụ nội bộ vẫn mang tên uc): chỉ hiển thị http://127.0.0.1:8420 trong WebView2, không tự chạy máy chủ node.
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -97,7 +96,6 @@ sealed class MainForm : Form
 
     async Task InitAsync()
     {
-        // Dữ liệu WebView2 để cạnh exe (ổ D), không để mặc định ở %LOCALAPPDATA% ổ C.
         var dataDir = Path.Combine(AppContext.BaseDirectory, "webview2-data");
         var env = await CoreWebView2Environment.CreateAsync(null, dataDir);
         await web.EnsureCoreWebView2Async(env);

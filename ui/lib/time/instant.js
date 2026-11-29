@@ -1,17 +1,7 @@
-// Đọc chuỗi thời điểm ISO 8601 — MỘT nơi cho cả lõi. Lý do: `Date.parse` hiểu chuỗi thiếu múi giờ theo múi CỦA MÁY
-// (không tất định) và nhận cả dạng không phải ISO. Lõi chỉ nhận ISO có múi giờ; thiếu thì báo lỗi, không ngầm coi GMT+7.
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?)?(Z|[+-]\d{2}:\d{2})?$/;
-/** Thời điểm thiếu múi giờ: lõi báo lỗi, không ngầm coi là GMT+7. */
 export class TzError extends Error {
     name = 'TzError';
 }
-/**
- * Thời điểm (ms tính từ 1970 UTC) của chuỗi ISO 8601 `YYYY-MM-DD[THH:MM[:SS[.ffffff]]](Z|±HH:MM)`.
- * - Đúng dạng nhưng KHÔNG có múi giờ (kể cả chỉ có ngày) → ném `TzError`.
- * - Sai dạng, ngày/giờ ngoài khoảng (vd 30/02, 24:00) → `NaN`; nơi gọi tự ném lỗi riêng của mình.
- * Giới hạn: không nhận dạng ISO rút gọn khác (tuần, ngày-trong-năm, múi `+0700` không dấu hai chấm);
- * khi nguồn nào cần thì mở rộng ở đây, không đọc lại bằng `Date.parse`.
- */
 export function instantOf(s) {
     const m = ISO_RE.exec(s);
     if (!m)

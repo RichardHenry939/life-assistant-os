@@ -1,23 +1,16 @@
-// Tab Inbox tài liệu (#p-ib), dựng theo lớp CSS bản cũ. Chỉ mục tệp thật đọc từ kho (data.js, docs-index); xếp theo luật (lõi ui/lib/inbox), không bao giờ xoá file.
-// Đi tắt: tệp bạn thả vào chỉ ghi TÊN + KÍCH THƯỚC vào localStorage (KHO; ?reset xoá), chưa chép / dời tệp thật (cần API ghi); "Mở trong thư mục" mờ — cần vỏ máy tính.
-// Khung chip + ô tìm và vài dòng CSS dựng từ JS (không sửa khối HTML/CSS chung); khi dọn index.html/style.css thì chuyển sang đó.
 import { show } from './nav.js';
 import * as I from './lib/inbox/index.js';
 import * as D from './data.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-let ROOT = 'LifeAOS';   // tên thư mục gốc; đổi theo chỉ mục thật (thư mục tài liệu trong Cài đặt)
+let ROOT = 'LifeAOS';
 const KHO = 'uc-mau-inbox-v1';
 
-// Giống STATUS bản cũ; "thinking" đổi chữ vì xếp theo luật, không phải model.
 const STATUS = { queued: ['Đang chờ', ''], reading: ['Đang đọc nội dung', ''], thinking: ['Đang chọn thư mục', ''],
   needs_choice: ['Cần bạn chọn thư mục', 'ask'], placed: ['Đã xếp', 'ok'], error: ['Lỗi', 'err'], duplicate: ['Đã có trên máy', 'ok'] };
 const crumbs = (p) => esc(p || '').split('\\').join('<span class="sep">/</span>');
 
-// ---------- DỮ LIỆU THẬT ----------
-// Chỉ mục tệp thật: kho data/docs-index.json (máy chủ quét thư mục tài liệu; chỉ TÊN, đường dẫn, cỡ). Mục chỉ mục chỉ đọc, không Hoàn tác.
-// Luật xếp: mã môn → thư mục theo tên học phần trong kho trường (khi thư mục đó có thật). Chưa biết "môn đang học lúc file tới" → không gợi ý theo lịch.
 let FOLDERS = [];
 const RULES = { courses: [], kinds: I.DEFAULT_KINDS };
 let CURRENT = '';
@@ -34,7 +27,7 @@ async function loadIndex() {
       const parts = String(f.p).split('/'); const rel = parts.join('\\');
       for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join('\\'));
       return { id: 'ix-' + k, name: parts[parts.length - 1], size: f.size, status: 'placed', placedBy: 'scan', relPath: rel, mtime: f.mtime ?? 0 };
-    }).sort((x, y) => y.mtime - x.mtime);   // "Mới nhận" = tệp đổi gần nhất trước
+    }).sort((x, y) => y.mtime - x.mtime);
     FOLDERS = [...dirs].sort((x, y) => x.localeCompare(y, 'vi'));
     ST.folders = [...new Set([...FOLDERS, ...ST.folders])];
     IDX_INFO = { so_tep: ix.so_tep ?? INDEX.length, so_mon: ix.so_mon, at: ix.scannedAt, inbox: Object.entries(ix.groups ?? {}).find(([, g]) => g.loai === 'inbox')?.[0] ?? '' };
@@ -44,16 +37,13 @@ async function loadIndex() {
   RULES.courses = Object.entries(L?.hoc_phan ?? {}).filter(([, v]) => tops.has(v.ten)).map(([code, v]) => ({ code, folder: v.ten }));
 }
 
-// ---------- ĐIỀU HƯỚNG 2 TẦNG ----------
 const PAGE = 50;
-const NEW = '__new';   // chip "Mới nhận"
+const NEW = '__new';
 const PENDING = new Set(['needs_choice', 'error', 'queued', 'reading', 'thinking']);
 const NAV = { course: NEW, cat: null, q: '', limit: PAGE };
 const segs = (it) => String(it.relPath || it.suggestion || it.dupOf || '').split('\\');
 const courseOf = (it) => (it.placedBy === 'scan' && segs(it).length < 2 ? '(thư mục gốc)' : (it.relPath || it.suggestion || it.dupOf ? segs(it)[0] : '')) || I.INBOX;
-// Danh mục: thư mục con ngay dưới môn; đã xếp thẳng vào thư mục môn → "(thư mục môn)". Gợi ý (chưa có tên file) đọc khác.
 const catOf = (it) => { const p = segs(it); const deep = it.relPath || it.dupOf ? p.length > 2 : p.length > 1; return deep ? p[1] : '(thư mục môn)'; };
-// Tìm không dấu: lõi `fold` bỏ dấu + coi _ - . như dấu cách, nên "bai tap" khớp "Bai_tap", "đề" khớp "De".
 const hits = (it, q) => !q || I.fold(it.name).includes(q);
 function navCss() {
   if (document.getElementById('ibn-css')) return;
@@ -70,7 +60,6 @@ function navBox() {
   if (!box) { box = document.createElement('div'); box.id = 'ib-nav'; box.className = 'ibn'; $('#files').before(box); }
   return box;
 }
-// Các mục đang xem: lọc theo chip + ô tìm; mục chờ nổi đầu, còn lại giữ thứ tự mới nhận (lõi thêm file mới lên đầu).
 function viewItems() {
   const q = I.fold(NAV.q);
   let xs = ALL().filter((it) => hits(it, q));
@@ -101,16 +90,14 @@ function renderNav() {
   box.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { NAV.cat = b.dataset.k === '' ? null : b.dataset.k; NAV.limit = PAGE; render(); });
 }
 
-// ---------- KHO (đi tắt: localStorage, xem đầu tệp) ----------
 let ST = SAMPLE();
 let MSG = '';
 function loadStore() {
   try {
-    if (/[?&]reset\b/.test(location.search)) localStorage.removeItem(KHO);   // ?reset chỉ xoá lúc mở trang
+    if (/[?&]reset\b/.test(location.search)) localStorage.removeItem(KHO);
     const j = I.parseState(JSON.parse(localStorage.getItem(KHO) || 'null'));
-    // Bỏ mục còn sót từ bộ mẫu cũ (id m1–m5, o-MAU…).
     if (j) ST = { ...j, items: j.items.filter((it) => !/^(m\d$|o-MAU)/.test(it.id)) };
-  } catch (e) { /* không có / hỏng kho → để trống */ }
+  } catch (e) {  }
 }
 function saveStore() {
   try { localStorage.setItem(KHO, JSON.stringify(ST)); return true; } catch (e) { return false; }
@@ -124,7 +111,6 @@ function render() {
     : D.WAIT + ': chưa có chỉ mục thư mục tài liệu (máy chủ quét theo Cài đặt › Tài liệu).') + (MSG ? ' ' + MSG : '');
   const waiting = I.counts(ST).waiting;
   const c = $('#c-ib'); c.hidden = !waiting; c.textContent = waiting;
-  // Bản cũ: syncBadges() đưa số của tab con lên .gcount của nhóm. Ở đây chỉ làm cho nhóm Tài liệu (không đụng nhóm khác).
   const gc = document.querySelector('.grp[data-g="docs"] .gcount');
   if (gc) { gc.textContent = waiting ? String(waiting) : ''; gc.hidden = !waiting; gc.classList.toggle('warn', !!waiting); }
   renderNav();
@@ -156,15 +142,12 @@ function render() {
     render();
   });
   $('#files').querySelectorAll('[data-undo]').forEach((b) => b.onclick = () => {
-    // Hoàn tác = dời file về 00 Inbox (bản thử: chỉ đổi trạng thái trong kho).
     const r = I.undo(ST, b.dataset.undo);
     if (r[0]) { ST = r[1]; saved('Đã hoàn tác, file về lại 00 Inbox.'); } else MSG = r[1];
     render();
   });
 }
 
-// Đường DUY NHẤT thêm tệp vào kho Inbox — tab Tài liệu và tab Chatbot cùng gọi, cùng luật lõi, cùng kho KHO. Không chuyển tab.
-// Chỉ đọc TÊN + KÍCH THƯỚC; không FileReader, không gửi đi đâu. Trả { added, placed, rejected, msg } hoặc null.
 export function addToInbox(fileList, source) {
   const list = [...fileList].map((f) => ({ name: f.name, size: f.size })); if (!list.length) return null;
   const r = I.addFiles(ST, list, RULES, source ? { current: CURRENT, source } : { current: CURRENT });
@@ -175,8 +158,6 @@ export function addToInbox(fileList, source) {
   if (drop) render();
   return { added: r.added.length, placed, rejected: r.rejected, msg: MSG };
 }
-// Tệp thả vào tab Tài liệu được gửi THẬT lên máy chủ (POST /api/inbox/upload, khúc ≤ 512 KB base64; máy chủ kiểm đuôi, tên, ≤ 25 MB, không ghi đè),
-// lưu vào thư mục Inbox trong thư mục tài liệu; danh sách bên dưới thấy tệp ở lượt quét kế. Máy chủ chưa có đường này thì rơi về ghi tên + cỡ như cũ.
 const CHUNK = 512 * 1024;
 const b64 = (buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 async function sendFile(f) {

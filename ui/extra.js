@@ -1,5 +1,3 @@
-// Nhóm "Ngoại khoá" + "Học bổng & Hành chính", dựng theo lớp CSS bản cũ; dữ liệu thật từ kho trường (data.js). Cổng trường / ảnh bìa / chấm ĐRL → nút mờ.
-// Đi tắt: số nhập tay (bước, số đo, bài, giá đơn vị) ghi localStorage (KHO; ?reset xoá), luật ở lõi fitness, fee; thay loadStore/saveStore khi vỏ có kho thật.
 import { show } from './nav.js';
 import * as F from './lib/fitness/index.js';
 import * as FEE from './lib/fee/index.js';
@@ -7,23 +5,20 @@ import * as D from './data.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const HUST = 'gói nguồn trường (M5)';   // không ghi tên trường: tên lấy từ Cài đặt › Trường
+const HUST = 'gói nguồn trường (M5)';
 const vnHM = (t) => t && String(t).includes('T') ? String(t).slice(11, 16) : '';
 const nf = (n) => n == null ? '–' : Number(n).toLocaleString('vi-VN');
 const dmy = (t) => t ? String(t).slice(8, 10) + '/' + String(t).slice(5, 7) + '/' + String(t).slice(0, 4) : '';
 const OFF = (label) => '<button class="ghost xgo" disabled title="Bản thử: cổng trường thuộc ' + HUST + '">' + label + '</button>';
 
-// ---------- DỮ LIỆU THẬT (fillFromSchool: kho trường data/school-latest + /api/phone/fitness; chỉ đọc) ----------
-// Chưa có nguồn: sự kiện / thư từ mail-Teams, ảnh bìa, giải đi bộ của trường, bảng xếp hạng → để trống, hiện "Đang chờ dữ liệu".
 const EX = { ctsv_at: null, drl: null, items: [] };
 const XSCH = { open: [], closed: [] };
 const XADM = { at: null, tickets: [], ticketNote: '', papers: [], procedures: [], messages: [], mailAdmin: [], mailGeneral: [] };
+let WX = null;
 const WALK = { competition: null, stepsPerKm: 1385, steps: null, target: 10000, myRank: null, top100Km: null, at: null, days: [] };
 let FEE_REAL = null;
 let SCHOOL_OK = false;
-// ua của iCTSV (theo UC cũ): 2 = đã xác nhận tham gia; còn lại = chờ xác nhận. Chưa thấy mã "không đạt" trong dữ liệu.
 const UA = { 2: 'Đã xác nhận' };
-// Sự kiện / thông báo từ mail-Teams + hạn minh chứng: bảng Notion đã nhập (/api/db/hoat_dong_ngoai_khoa). Không hiện cột don_vi: với tin Teams đó là tên + MSSV người đăng.
 const DB_LOAI = new Set(['Thông báo (mail/Teams)', 'Sự kiện (mail/Teams)', 'Hạn nộp minh chứng']);
 async function fillFromDb() {
   try {
@@ -37,8 +32,9 @@ async function fillFromDb() {
   } catch { return []; }
 }
 async function fillFromSchool() {
-  const [L, fz, dbx] = await Promise.all([D.school(), D.fitnessToday(), fillFromDb()]);
+  const [L, fz, dbx, wx] = await Promise.all([D.school(), D.fitnessToday(), fillFromDb(), D.kho('weather').catch(() => null)]);
   EX.items.push(...dbx);
+  WX = wx;
   if (fz) { WALK.steps = fz.buoc ?? null; WALK.target = fz.muc_tieu ?? WALK.target; }
   const c = L?.ctsv;
   if (!c) return;
@@ -50,8 +46,8 @@ async function fillFromSchool() {
   EX.items = [
     ...dbx,
     ...(c.open ?? []).filter((x) => Date.parse(iso(x.end) ?? iso(x.deadline) ?? 0) >= now)
-      .map((x) => ({ name: x.name, loai: 'Đang mở', type: x.type, place: x.place, start: iso(x.start), end: iso(x.end), han: iso(x.deadline), src: 'CTSV' })),
-    ...(c.mine ?? []).map((x) => ({ name: x.name, loai: 'Đã đăng ký', status: UA[x.ua] ?? 'Chờ xác nhận', org: x.org, place: x.place, start: iso(x.start), end: iso(x.end), src: 'CTSV' })),
+      .map((x) => ({ id: x.id, name: x.name, loai: 'Đang mở', type: x.type, place: x.place, start: iso(x.start), end: iso(x.end), han: iso(x.deadline), src: 'CTSV' })),
+    ...(c.mine ?? []).map((x) => ({ id: x.id, name: x.name, loai: 'Đã đăng ký', status: UA[x.ua] ?? 'Chờ xác nhận', org: x.org, place: x.place, start: iso(x.start), end: iso(x.end), src: 'CTSV' })),
   ];
   const sch = (c.scholarships ?? []).map((x) => ({ name: x.name, price: x.price, type: x.type, quantity: x.quantity, deadline: x.deadline, desc: x.desc, content: x.content, more: x.more,
     applied: !!x.applied, expired: !!x.expired, nguon: 'Cổng sinh viên', announced: x.created }));
@@ -69,17 +65,15 @@ async function fillFromSchool() {
 }
 const FIT = { maxMin: 20 };
 
-// ---------- kho cục bộ (số người dùng tự nhập: bước nhập tay, số đo, bài đã lập, giá đơn vị) ----------
 const KHO = 'uc-mau-ngoaikhoa-v1';
-// Ngày theo GMT+7.
 const TODAY = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 let ST = { manual: {}, profile: null, plan: null, price: null, readAt: null };
 function loadStore(first) {
   try {
-    if (first && /[?&]reset\b/.test(location.search)) localStorage.removeItem(KHO);   // ?reset chỉ xoá lúc mở trang
+    if (first && /[?&]reset\b/.test(location.search)) localStorage.removeItem(KHO);
     const j = JSON.parse(localStorage.getItem(KHO) || 'null');
     if (j && j.v === 1) ST = { manual: j.manual || {}, profile: j.profile || null, plan: j.plan || null, price: j.price || null, readAt: j.readAt || null };
-  } catch (e) { /* không có / hỏng kho → giữ trống */ }
+  } catch (e) {  }
 }
 function saveStore() {
   try { localStorage.setItem(KHO, JSON.stringify({ v: 1, ...ST })); return true; } catch (e) { return false; }
@@ -90,12 +84,10 @@ const dec = (v) => String(v).replace('.', ',');
 let runMsg = '', fitMsg = '';
 loadStore(true);
 
-// ---------- Ngoại khoá ----------
 let exTab = 'act';
 function exWhen(x) { const t = x.start || x.han; return t ? { d: Number(t.slice(8, 10)), m: Number(t.slice(5, 7)), y: t.slice(0, 4), hm: t.includes('T') && !t.includes('T00:00') ? vnHM(t) : '' } : null; }
 function exCard(x) {
   const w = exWhen(x);
-  // Khác có chủ đích: không ảnh bìa (ảnh lấy từ cổng trường = gói HUST) -> .ximg.none như khi bản cũ không có ảnh.
   return '<article class="xcard"><h3>' + esc(x.name) + '</h3><div class="ximg none"></div>' +
     '<div class="xfoot">' + (w ? '<div class="xdate"><b>' + w.d + '</b><span>Tháng ' + w.m + '</span><span>' + w.y + '</span></div>' : '') +
     '<div class="xmeta">' + (x.type ? '<span class="xtype">' + esc(x.type) + '</span>' : '') + (x.place ? '<span>📍 ' + esc(x.place) + '</span>' : '') +
@@ -161,12 +153,24 @@ function renderAdm() {
       (x.desc ? '<details class="xmore"><summary>Xem mô tả</summary><p>' + esc(x.desc) + '</p></details>' : '') + OFF('Mở form trên cổng trường') + '</article>').join('') + '</div>' +
     '<p class="wnote">LifeAOS không gửi đơn và không đặt vé thay bạn: các nút trên mở trang của trường để bạn tự làm. Thông báo, thư hành chính và công nợ ở tab Hành chính.</p>';
 }
-// Fitness: rút gọn runHTML + fitHTML bản cũ (bỏ thời tiết, bảng xếp hạng, từng lượt đi). Số "điện thoại" / "giải" vẫn là MẪU.
+function wxHTML() {
+  const v = WX?.status === 'ok' ? WX.value : null;
+  if (!v) return '<section class="wxtop mid"><p class="wxsay">Thời tiết: <b>' + D.WAIT.toLowerCase() + '</b></p><p class="wxwhy">' + esc(WX?.ly_do || 'Chưa đọc được kho thời tiết.') + '</p></section>';
+  return '<section class="wxtop ok"><p class="wxsay">' + esc(v.mo_ta || 'Thời tiết') + '</p><div class="wxgrid">' +
+    (v.nhiet_do != null ? '<div><strong>' + esc(v.nhiet_do) + '°C</strong><span>nhiệt độ</span></div>' : '') + '</div>' +
+    (WX.at ? '<p class="wxwhy">số liệu lúc ' + hmOf(WX.at) + '</p>' : '') + '</section>';
+}
 function runHTML() {
   const w = WALK, man = ST.manual[TODAY];
-  // Bước cả ngày = lớn nhất trong (điện thoại, nhập tay hôm nay); điện thoại đọc /api/phone/fitness.
   const all = F.stepsToday([w.steps, man ? man.n : null]);
-  return '<section class="runhero"><span>Đi bộ mỗi ngày</span><h2>Mục tiêu ' + nf(w.target) + ' bước</h2></section>' +
+  const pct = all == null ? 0 : Math.min(100, Math.round(all / Math.max(1, w.target) * 100));
+  const left = all == null ? null : Math.max(0, w.target - all);
+  return '<h2 class="pg-t">Đi bộ hôm nay</h2><div class="fit-top"><section class="runhero">' +
+      '<span>Đi bộ mỗi ngày · mục tiêu ' + nf(w.target) + ' bước</span>' +
+      '<div class="rh-n"><strong>' + nf(all) + '</strong><small>/ ' + nf(w.target) + ' bước</small></div>' +
+      '<div class="rh-bar" role="meter" aria-label="Tiến độ bước hôm nay" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><i style="width:' + pct + '%"></i></div>' +
+      '<p>' + (all == null ? D.WAIT + ': chưa có số bước hôm nay (app điện thoại hoặc nhập tay).' : pct >= 100 ? 'Đã đủ mục tiêu hôm nay.' : 'Đạt ' + pct + '% · còn ' + nf(left) + ' bước (≈ ' + dec((left / w.stepsPerKm).toFixed(1)) + ' km).') + '</p>' +
+    '</section>' + wxHTML() + '</div>' +
     '<div class="runstats">' +
       '<div><strong>' + nf(all) + '</strong><span>bước cả ngày / mục tiêu ' + nf(w.target) + '</span></div>' +
       '<div><strong>' + nf(w.steps) + '</strong><span>bước từ app điện thoại</span></div>' +
@@ -175,7 +179,7 @@ function runHTML() {
       '<form class="runman" id="run-man" novalidate><label>Tổng bước hôm nay <input type="number" min="0" max="' + F.STEPS_MAX + '" inputmode="numeric" id="run-man-n" value="' + (man ? man.n : '') + '"></label>' +
       '<button class="primary" type="submit">Lưu</button><small>LifeAOS lấy số lớn nhất trong: điện thoại, số nhập tay.</small></form>' +
       (runMsg ? '<p class="note" id="run-msg">' + esc(runMsg) + '</p>' : '') + '</details>' +
-    '<h2 class="xsec">Giải đi bộ của trường</h2>' +
+    '<h2 class="pg-t">Giải đi bộ của trường</h2>' +
     D.waitHTML('Quãng đường giải, thành tích theo ngày và bảng xếp hạng chưa có nguồn đọc ở LifeAOS (' + HUST + ').') +
     '<p class="cal-sync">' + (ST.readAt ? 'Kho trên máy đọc lại lúc ' + hmOf(ST.readAt) + '. ' : '') + '<button class="ghost" id="run-refresh">Đọc lại ngay</button></p>';
 }
@@ -197,13 +201,10 @@ function fitHTML() {
     [['warmup', 'Khởi động'], ['main', 'Bài chính'], ['cooldown', 'Giãn cơ']].map(([k, l]) => pl[k].length ? '<h3>' + l + '</h3><ol>' + pl[k].map(fitEx).join('') + '</ol>' : '').join('') +
     (pl.dropped.length ? '<p class="note">Đã bỏ (quá ' + FIT.maxMin + ' phút): ' + esc(pl.dropped.join(', ')) + '</p>' : '') +
     '<button class="ghost" id="fit-gen">Lập lại bài hôm nay</button>';
-  // Khác bản cũ: bản cũ có "Khung gợi ý" theo lịch học + nút "Đã tập xong". Bản thử chưa có lịch thật
-  // để tìm khung trống.
-  return '<h2 class="xsec">Bài tập tại chỗ <small>thảm, sàn, ghế · ≤ ' + FIT.maxMin + ' phút</small></h2>' + form +
-    '<p class="cal-sync">Khung gợi ý: chưa tính (cần lịch học thật).</p>' + body + (fitMsg ? '<p class="note" id="fit-msg">' + esc(fitMsg) + '</p>' : '') +
+  return '<h2 class="pg-t">Bài tập tại chỗ</h2><p class="pg-sub">thảm, sàn, ghế · ≤ ' + FIT.maxMin + ' phút</p><div class="fit-card">' + form +
+    '<p class="cal-sync">Khung gợi ý: chưa tính (cần lịch học thật).</p>' + body + (fitMsg ? '<p class="note" id="fit-msg">' + esc(fitMsg) + '</p>' : '') + '</div>' +
     '<p class="cal-sync">Gợi ý tập luyện chung do LifeAOS lập theo luật đơn giản (không AI), không phải tư vấn y tế. Đau nhói / chóng mặt thì dừng.</p>';
 }
-// Lỗi kiểm số: hiện ngay dưới biểu mẫu, KHÔNG vẽ lại (giữ số người dùng vừa gõ để sửa).
 function sayAfter(form, id, msg) {
   let p = document.getElementById(id);
   if (!p) { p = document.createElement('p'); p.className = 'note'; p.id = id; form.after(p); }
@@ -219,17 +220,28 @@ function runBind() {
     const val = (k) => $('#fit-' + k).value;
     const [ok, v] = F.checkProfile({ weight_kg: val('weight_kg'), height_cm: val('height_cm'), fat_pct: val('fat_pct'), muscle_kg: val('muscle_kg'), type: val('type') });
     if (!ok) { sayAfter(fp, 'fit-msg', v); return; }
-    ST.profile = v; ST.plan = null;   // số đo đổi → bài cũ không còn đúng, lập lại
+    ST.profile = v; ST.plan = null;
     fitMsg = savedMsg(); renderExtra(); };
   const g = $('#fit-gen'); if (g) g.onclick = () => {
     if (!ST.profile) return;
     ST.plan = { day: TODAY, at: new Date().toISOString(), ...F.planWorkout(ST.profile, FIT.maxMin) };
     fitMsg = savedMsg(); renderExtra(); };
 }
+const EX_HEAD = { kick: 'Đời sống sinh viên', h1: 'Hoạt động ngoại khoá', lead: '' };
+function exHead() {
+  const k = $('#ex-kick'), h = $('#ex-h1'), l = $('#ex-lead'); if (!h) return;
+  if (!EX_HEAD.lead) EX_HEAD.lead = l.textContent;
+  const run = exTab === 'run';
+  k.textContent = run ? 'Sức khoẻ' : EX_HEAD.kick;
+  h.textContent = run ? 'Fitness' : EX_HEAD.h1;
+  l.textContent = run ? 'Số bước hôm nay từ app điện thoại hoặc nhập tay, thời tiết để ra ngoài, và bài tập tại chỗ theo số đo của bạn.' : EX_HEAD.lead;
+  const drl = $('#ex-drl'); if (drl) drl.hidden = run;
+}
 function renderExtra() {
   const box = $('#ex-body'); if (!box) return;
   renderDrl();
-  if (exTab === 'run') { box.innerHTML = runHTML() + fitHTML(); runBind(); return; }
+  exHead();
+  if (exTab === 'run') { box.innerHTML = '<div class="fit">' + runHTML() + fitHTML() + '</div>'; runBind(); return; }
   const items = EX.items, now = Date.now();
   const endOf = (x) => Date.parse(x.han || x.end || x.start || 0);
   const live = (x) => !(x.han || x.end || x.start) || endOf(x) >= now;
@@ -254,7 +266,6 @@ function renderExtra() {
     const chip = (st) => '<span class="xst ' + (st === 'Đã xác nhận' ? 'ok' : st === 'Không đạt' ? 'bad' : 'wait') + '">' + esc(st || 'Chờ xác nhận') + '</span>';
     const row = (x, cls, st) => '<li class="' + cls + '"><div><b>' + esc(x.name) + '</b><small>' + esc([x.org, x.place, x.src !== 'CTSV' ? 'Nguồn: ' + (x.nguon || x.src) : ''].filter(Boolean).join(' · ')) + '</small></div>' +
       '<span class="xwhen">' + dmy(x.start || x.han) + '</span>' + st +
-      // Bản cũ có nút "Chi tiết" khi mục có url trên cổng trường; bản thử: nút mờ (url thuộc gói HUST).
       (x.src === 'CTSV' ? '<button class="ghost" disabled title="Bản thử: cổng trường thuộc ' + HUST + '">Chi tiết</button>' : '') + '</li>';
     const mailUp = viaMail.filter(live), mailPast = viaMail.filter((x) => !live(x));
     html = '<div class="xstats"><div class="xs-all"><b>' + ctsv.length + '</b>Đã đăng ký trên cổng trường</div><div class="xs-ok"><b>' + ctsv.filter((x) => rank(x) === 2).length + '</b>Đã xác nhận</div>' +
@@ -273,7 +284,6 @@ function renderExtra() {
   else html = renderAdm();
   box.innerHTML = html;
   const sh = $('#xs-old'); if (sh) sh.onchange = () => { schShowOld = sh.checked; renderExtra(); };
-  // Dòng nguồn: giờ đọc cổng sinh viên thật; mail / Teams chưa có bộ đọc ở UC mới.
   $('#ex-sync').textContent = EX.ctsv_at ? 'Cổng sinh viên đọc lúc ' + vnHM(EX.ctsv_at) + ' ' + dmy(EX.ctsv_at).slice(0, 5) + ' · sự kiện từ mail / Teams: chưa có nguồn' : D.WAIT + ': chưa đọc được cổng sinh viên.';
 }
 function setExTab(k) {
@@ -281,8 +291,6 @@ function setExTab(k) {
 }
 document.querySelectorAll('.xtabs [data-x]').forEach((b) => b.addEventListener('click', () => setExTab(b.dataset.x)));
 
-// ---------- Tab Học bổng (#p-schol) và Hành chính (#p-admin): danh sách gọn như loadSchol / loadFee / loadAdmin bản cũ ----------
-// Định dạng ngày giờ + dòng nguồn như vnFmt / srcLine bản cũ.
 const vnFmt = (s) => s ? new Date(String(s).replace(' ', 'T')).toLocaleString('vi-VN', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const srcLine = (nguon, at) => '<span class="meta" style="display:block;margin-top:2px">Nguồn: ' + esc(nguon || '') + (at ? ' · đăng ' + esc(vnFmt(at)) : '') + '</span>';
 function loadSchol() {
@@ -293,8 +301,6 @@ function loadSchol() {
     '<details><summary>Đã hết hạn gần đây (' + XSCH.closed.length + ')</summary><ul class="tasks exlist">' + XSCH.closed.map(row).join('') + '</ul></details>' +
     '<p class="meta">Danh sách học bổng trên cổng trường: ' + HUST + '</p>';
 }
-// Lưu giá đơn vị: bản cũ hỏi bằng window.confirm rồi gửi /api/tuition/price. Bản thử: kiểm số bằng lõi `fee`, hộp
-// Xác nhận ngay trong trang (lớp .sask như nhóm Học tập), Xác nhận mới ghi kho cục bộ.
 let feeMsg = '';
 function feeBind() {
   const b = $('#fee-save'); if (!b) return;
@@ -309,8 +315,6 @@ function feeBind() {
   };
 }
 function loadAdmin() {
-  // Khác có chủ đích: học phí (đơn giá theo quyết định của trường, trang học phí) = gói HUST.
-  // Dựng theo nhánh "chưa đọc được trang học phí" của loadFee bản cũ: ghi chú + bảng 3 dòng giá trị "chưa có".
   const R = FEE_REAL;
   $('#fee').innerHTML = (R ? '<div class="stats"><div class="stat"><strong>' + nf(R.tong) + ' đ</strong><span>tổng học phí kỳ ' + esc(R.hoc_ky || '') + '</span><em>' + R.mon + ' học phần · trang học phí SIS</em></div>' +
       '<div class="stat"><strong' + (R.con > 0 ? ' style="color:var(--red)"' : '') + '>' + nf(R.con) + ' đ</strong><span>còn phải đóng</span><em>' + (R.han?.den ? 'hạn ' + esc(R.han.tu ? dmy(R.han.tu).slice(0, 5) + ' – ' : '') + esc(dmy(R.han.den)) : 'chưa có hạn') + '</em></div>' +
@@ -348,7 +352,6 @@ function loadAdmin() {
   $('#adm').innerHTML = h;
 }
 
-// ---------- Điều hướng: tab con 'extra:*' như goTo() bản cũ ----------
 function goExtra(sub) {
   const s = sub || 'act';
   if (s !== 'drl') setExTab(s);
@@ -360,4 +363,5 @@ document.querySelectorAll('[data-go^="extra"]').forEach((b) => b.addEventListene
 $('#t-extra')?.addEventListener('click', () => setExTab('act'));
 
 renderExtra(); loadSchol(); loadAdmin();
-fillFromSchool().catch(() => {}).then(() => { renderExtra(); loadSchol(); loadAdmin(); });
+export const exData = fillFromSchool().catch(() => {}).then(() => ({ EX, XSCH }));
+exData.then(() => { renderExtra(); loadSchol(); loadAdmin(); });

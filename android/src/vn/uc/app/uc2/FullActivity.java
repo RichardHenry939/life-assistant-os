@@ -21,8 +21,6 @@ import android.widget.LinearLayout;
 import org.json.JSONObject;
 
 
-/** Màn chiếm toàn màn hình, hiện cả trên màn khoá: "wake" = gọi dậy (nhiệm vụ + nhảy 1 phút), "punctual" = đi ngay.
- *  Giao diện ở assets/full.html, cùng kiểu với app.html. */
 public class FullActivity extends Activity {
     private static volatile String visible = "";
     private String mode = "wake";
@@ -69,11 +67,9 @@ public class FullActivity extends Activity {
 
     @Override protected void onNewIntent(android.content.Intent i) {
         super.onNewIntent(i);
-        // Gọi dậy đè đúng giờ, không ngược lại: đang làm nhiệm vụ dậy thì không bị cắt ngang.
         if ("wake".equals(i.getStringExtra("mode")) && mode.equals("punctual")) { setIntent(i); recreate(); }
     }
 
-    // Hộp xin quyền / tắt màn làm Activity pause: nhả camera, rồi mở lại đúng trạng thái khi quay về (chuỗi nhảy tự đếm lại nếu gián đoạn > 1 giây).
     @Override protected void onResume() {
         super.onResume(); visible = mode; view.evaluateJavascript("window.onShow && onShow()", null);
         if (camOn) startCamera(wantFront);
@@ -82,7 +78,6 @@ public class FullActivity extends Activity {
     @Override protected void onPause() { super.onPause(); visible = ""; sampling = false; cam.close(); }
     @Override protected void onDestroy() { stopCamera(); view.destroy(); super.onDestroy(); }
 
-    /** Gọi dậy không thoát bằng nút Quay lại; đúng giờ thì Quay lại = "Tôi đi ngay". */
     @Override public void onBackPressed() { if (mode.equals("punctual")) later(); }
 
     private void later() { Store.putL(this, "p_dismiss", System.currentTimeMillis()); Guard.cancel(this, Guard.NID_TIME); finish(); }
@@ -109,11 +104,9 @@ public class FullActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
-        // Đã cấp: onResume ngay sau đây mở camera. Từ chối: thôi mở để không hỏi lặp mãi.
         if (code == 9 && !ok) { camOn = false; wantJump = false; js("window.onCamDenied && onCamDenied()"); }
     }
 
-    /** ~7 khung/giây ảnh 32x24 xám từ bản xem trước; đủ để thấy người nhảy, quá nhỏ để nhận ra mặt. */
     private final Runnable sampler = new Runnable() {
         @Override public void run() {
             if (!sampling) return;
@@ -129,6 +122,7 @@ public class FullActivity extends Activity {
                 int sec = motion.add(SystemClock.elapsedRealtime(), px);
                 if (sec != lastSent || motion.done()) {
                     lastSent = sec;
+                    Store.put(FullActivity.this, "jump_prog", progKey() + "|" + motion.save(System.currentTimeMillis()));
                     js("window.onJump && onJump(" + sec + "," + Motion.NEED_S + "," + motion.movingNow() + ")");
                 }
                 if (motion.done()) { sampling = false; return; }
@@ -137,10 +131,15 @@ public class FullActivity extends Activity {
         }
     };
 
+    private String progKey() {
+        JSONObject p = Guard.parse(Store.cached(FullActivity.this, Guard.WAKE));
+        JSONObject w = p == null ? null : p.optJSONObject("window");
+        return w == null ? "" : w.optString("min_wake", "");
+    }
+
     final class Bridge {
         @JavascriptInterface public String mode() { return mode; }
         @JavascriptInterface public String wake() { return Store.cached(FullActivity.this, Guard.WAKE); }
-        /** Sự kiện đúng giờ đang dẫn (Guard chọn) + mức: 1 = laptop khoá trước, chuẩn bị; 2 = đi ngay. */
         @JavascriptInterface public String punctual() {
             JSONObject e = Guard.parse(Store.pref(FullActivity.this, "p_lead"));
             try { return (e == null ? new JSONObject() : e).put("muc", Store.prefL(FullActivity.this, "p_state")).toString(); } catch (Exception x) { return "{}"; }
@@ -148,7 +147,6 @@ public class FullActivity extends Activity {
         @JavascriptInterface public boolean loud() { return Ring.on(); }
         @JavascriptInterface public boolean locked() { return getSystemService(KeyguardManager.class).isKeyguardLocked(); }
 
-        /** Chỉ các đường nhiệm vụ dậy; kết quả trả window.onPost(path, {code, body}). */
         @JavascriptInterface public void post(String path, String body) {
             if (path == null || !path.matches("/api/phone/wake/(task|verify|jump)")) return;
             new Thread(() -> {
@@ -160,12 +158,10 @@ public class FullActivity extends Activity {
         @JavascriptInterface public void camera(boolean on, boolean front) { ui.post(() -> { if (on) startCamera(front); else stopCamera(); }); }
         @JavascriptInterface public int maxGap() { return motion.maxGap(); }
 
-        /** Chụp khung xem trước hiện tại (camera sau) rồi gắn nhãn trên máy; kết quả window.onLabels(json). */
         @JavascriptInterface public void label() {
             ui.post(() -> {
                 Bitmap b = tv.isAvailable() ? tv.getBitmap() : null;
                 if (b == null) { js("window.onLabels && onLabels(" + JSONObject.quote("{\"error\":\"camera_chua_mo\"}") + ")"); return; }
-                // Thu nhỏ còn cạnh dài ~640: mô hình ML Kit tự co ảnh về 224, ảnh to chỉ tốn RAM.
                 int w = b.getWidth(), h = b.getHeight(), m = Math.max(w, h);
                 Bitmap in = m > 640 ? Bitmap.createScaledBitmap(b, w * 640 / m, h * 640 / m, true) : b;
                 if (in != b) b.recycle();
@@ -177,13 +173,16 @@ public class FullActivity extends Activity {
             ui.post(() -> {
                 ui.removeCallbacks(sampler);
                 motion.reset(); lastSent = -1;
+                if (on) {
+                    String sv = Store.pref(FullActivity.this, "jump_prog"), k = progKey() + "|";
+                    if (sv.startsWith(k) && motion.load(sv.substring(k.length()), System.currentTimeMillis()))
+                        js("window.onJump && onJump(" + motion.seconds() + "," + Motion.NEED_S + ",false)");
+                }
                 sampling = on; wantJump = on;
                 if (on) ui.post(sampler);
             });
         }
 
-        /** Đã chứng minh dậy. pendingJump khác rỗng = máy chủ không tới được: tắt chuông tại máy, gửi kết quả nhảy sau
-         *  (khoá đêm trên laptop vẫn giữ tới khi máy chủ nhận đủ nhiệm vụ + nhảy). */
         @JavascriptInterface public void finishWake(String pendingJump) {
             JSONObject p = Guard.parse(Store.cached(FullActivity.this, Guard.WAKE));
             JSONObject w = p == null ? null : p.optJSONObject("window");

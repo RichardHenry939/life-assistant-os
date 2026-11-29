@@ -1,4 +1,3 @@
-# Dong goi uc.ico tu PNG logo LifeAOS trong ui\assets\icon (icon-<n>.png). Thieu co nao thi bo co do.
 $src = Join-Path $PSScriptRoot '..\ui\assets\icon'
 $out = Join-Path $PSScriptRoot 'uc.ico'
 $sizes = 16, 24, 32, 48, 64, 128, 256 | Where-Object { Test-Path (Join-Path $src "icon-$_.png") }

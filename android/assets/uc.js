@@ -1,10 +1,7 @@
-// App LifeAOS: vẽ lại giao diện LifeAOS web cũ (khung, lớp CSS trong uc.css) với dữ liệu máy chủ 8420 qua cầu LifeAOS (MainActivity.Bridge).
-// Nguồn dữ liệu mỗi đường: máy chủ -> mây (chưa có, CLOUD.get trả null) -> bản lưu UC.cached. Thao tác ghi: UC.post (lỗi mạng thì Java xếp hàng).
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const p2 = n => String(n).padStart(2, '0');
-// Múi giờ theo Cài đặt (mặc định Asia/Ho_Chi_Minh). loc(ms) = Date mà các getUTC*() trả giờ địa phương của múi đó.
 let TZ = 'Asia/Ho_Chi_Minh', TZF = null;
 function setTZ(z) { try { TZF = new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }); TZ = z; return true; } catch (e) { return false; } }
 setTZ(TZ);
@@ -21,7 +18,6 @@ let NODATA = '<p class="nodata">Chưa có dữ liệu.</p>';
 const DOWS = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 const DOW2 = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
-/* ---------- lớp dữ liệu ---------- */
 const P = {
   health: '/api/health', sched: '/api/data/scheduler', lecture: '/api/lecture', cloud: '/api/data/cloud-sync', weather: '/api/data/weather',
   today: '/api/phone/today', classes: '/api/phone/classes', focus: '/api/phone/focus', fitness: '/api/phone/fitness', wake: '/api/phone/wake',
@@ -30,7 +26,6 @@ const P = {
   calendar: '/api/phone/calendar', inbox: '/api/phone/inbox', ngusom: '/api/phone/ngu-som', baothuc: '/api/phone/wake/alarms', reclist: '/api/phone/lecture/list', attend: '/api/phone/attend',
 };
 const D = {}, OK = {}, WHY = {}, SRC = {};
-// Mây: chưa có đường đọc cho điện thoại (chủ 27/11: nghiên cứu trước). Cắm vào đây, trả body hoặc null.
 const CLOUD = { get: path => null };
 const cfg = () => { try { return JSON.parse(UC.config() || '{}'); } catch (e) { return {}; } };
 const d = k => D[P[k] || k];
@@ -65,8 +60,6 @@ function post(path, body, cb) { if (cb) POSTCB[path] = cb; UC.post(path, JSON.st
 function load() { Object.values(P).forEach(p => UC.get(p)); try { UC.flush(); } catch (e) {} }
 Object.values(P).forEach(p => { try { const s = UC.cached(p); if (s) { D[p] = JSON.parse(s); SRC[p] = 'luu'; } } catch (e) {} });
 
-/* ---------- khung: thanh trên, dải trạng thái, điều hướng ---------- */
-// Dải 'Laptop đang tắt · dữ liệu lần cuối …' trên cùng, như app LifeAOS cũ khi laptop tắt.
 $('.app').insertAdjacentHTML('beforebegin', '<div class="ucbar" id="ucbar" hidden></div>');
 function ucbar() {
   const b = $('#ucbar'); if (!b) return;
@@ -77,12 +70,10 @@ function ucbar() {
   b.hidden = !parts.length;
   b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20M3 3l18 18"/></svg><span>' + parts.map(esc).join(' · ') + '</span>' + (parts.length ? '<button class="ghost" id="ucbar-rl">Tải lại</button>' : '');
   const rl = $('#ucbar-rl'); if (rl) rl.onclick = () => { rl.textContent = 'Đang tải…'; load(); };
-  // Nút nổi như app cũ khi laptop tắt: vào Ví để bắt đầu tập trung trên điện thoại.
   let fb = $('#fo-float'); if (!fb) { document.body.insertAdjacentHTML('beforeend', '<button class="fo-float" id="fo-float" hidden>⏱ Tập trung (laptop tắt)</button>'); fb = $('#fo-float'); fb.onclick = () => show('wallet'); }
   fb.hidden = !(OK[P.health] === false) || TAB === 'wallet';
 }
 const IMG = {}, IMG_ASKED = {};
-// Ảnh trường / nền qua cầu UC.image (Java lưu đệm, laptop tắt vẫn hiện bản cũ). Chỉ /api/phone/anh/<loại>.
 function img(url) {
   const p = String(url || '').replace(/^https?:\/\/[^/]+/, '');
   if (!/^\/api\/phone\/(anh\/[a-z-]{1,20}|ngoai-khoa\/anh\/[0-9]{1,12})$/.test(p)) return '';
@@ -97,7 +88,8 @@ function header() {
   const sc = $('#tn-school');
   if (tn) { if (!sc.querySelector('img') || sc.querySelector('img').src !== tn) sc.innerHTML = '<img class="tn-hust" alt="' + esc(s.ten_truong || '') + '" src="' + tn + '">'; }
   else sc.textContent = s.ten_truong || '';
-  const lk = s.lien_ket || {}, la = $$('#dd-help a.dd-i');   // liên kết Notion chỉ bản riêng có (settings.lien_ket)
+  tnFit();
+  const lk = s.lien_ket || {}, la = $$('#dd-help a.dd-i');
   [lk.notion_home, lk.notion_ban_tin].forEach((u, i) => { const a = la[i]; if (!a) return; a.hidden = !u; if (u) a.href = u; });
   const H = $('#hero-img'); if (H) { if (hero) { if (H.src !== hero) H.src = hero; H.hidden = false; } else H.hidden = true; }
   const al = (d('today') || {}).canh_bao || [];
@@ -107,6 +99,17 @@ function header() {
   $('#notif-empty').hidden = !!al.length;
   ucbar();
 }
+function tnFit() {
+  const b = $('.tn-name b'), sc = $('#tn-school'); if (!b || !sc) return;
+  const r = document.createRange(); r.selectNodeContents(b); const w = r.getBoundingClientRect().width; if (!w) return;
+  const im = sc.querySelector('img');
+  if (im) { im.style.height = 'auto'; im.style.width = (2 * w).toFixed(1) + 'px'; return; }
+  if (!sc.textContent) return;
+  sc.style.fontSize = ''; const r2 = document.createRange(); r2.selectNodeContents(sc); const w2 = r2.getBoundingClientRect().width;
+  if (w2) sc.style.fontSize = (parseFloat(getComputedStyle(sc).fontSize) * 2 * w / w2).toFixed(1) + 'px';
+}
+addEventListener('resize', tnFit); if (document.fonts) document.fonts.ready.then(tnFit);
+document.addEventListener('load', e => { if (e.target && e.target.classList && e.target.classList.contains('tn-hust')) tnFit(); }, true);
 ['#bell', '#bell-m'].forEach(k => { const b = $(k); if (b) b.onclick = () => { const n = $('#notif'); n.hidden = !n.hidden; }; });
 $('#notif-x').onclick = () => { $('#notif').hidden = true; };
 
@@ -114,6 +117,7 @@ const PANEL = { home: 'p-home', cal: 'p-cal', alarm: 'p-alarm', wallet: 'p-walle
   extra: 'p-extra', schol: 'p-schol', admin: 'p-admin', ib: 'p-ib', rec: 'p-rec', chat: 'p-chat', about: 'p-about', srv: 'p-srv', set: 'p-set' };
 let TAB = 'home';
 try { TAB = localStorage.getItem('uc-tab') || 'home'; } catch (e) {}
+{ const h = /#tab=([a-z]{2,8})$/.exec(location.hash); if (h) TAB = h[1]; }
 if (!PANEL[TAB]) TAB = 'home';
 function closeDD() { $$('.gnav .dd').forEach(x => x.hidden = true); $$('.gbtn').forEach(x => x.setAttribute('aria-expanded', 'false')); }
 function show(name, sub) {
@@ -167,12 +171,10 @@ function render() {
   if (TAB === 'pe' || $('.app').classList.contains('r-open')) renderPe();
 }
 
-/* ---------- lịch: sự kiện chung cho Trang chủ, Thời khoá biểu, đồng hồ ---------- */
 function events() {
   const cal = d('calendar'), c = d('classes') || {}, t = d('today') || {}, out = [];
   const buoi = (cal && cal.buoi) || c.buoi || [];
-  // tuan_xac_minh === false: buổi dựng theo thứ khi chưa có mốc tuần eHUST -> có thể không có thật; chỉ hiện mờ, không dùng để tính. Thiếu trường = đã xác minh.
-  const xm = {}; for (const b of c.buoi || []) xm[b.mon + '|' + b.bat_dau] = b.tuan_xac_minh;   // lịch dài ngày có thể thiếu trường: lấy theo /api/phone/classes
+  const xm = {}; for (const b of c.buoi || []) xm[b.mon + '|' + b.bat_dau] = b.tuan_xac_minh;
   for (const b of buoi) out.push({ kind: 'Class', unv: (b.tuan_xac_minh ?? xm[b.mon + '|' + b.bat_dau]) === false, start: b.bat_dau, end: b.ket_thuc, title: (b.ten_mon || b.mon) + (b.loai ? ' (' + b.loai + ')' : ''),
     location: b.phong || '', online: b.online === true || /online/i.test(b.phong || ''), tuan: b.tuan });
   for (const x of c.thi || []) out.push({ kind: 'Exam', start: x.start, end: x.end, title: 'Thi ' + (x.name || x.code), location: x.room || '' });
@@ -196,7 +198,6 @@ function blocHTML(date, label) {
     '</span><span class="bloc-m">Tháng ' + (dt.getUTCMonth() + 1) + ' · ' + dt.getUTCFullYear() + '</span>';
 }
 
-/* ---------- đồng hồ 24 giờ (chép cách vẽ của LifeAOS cũ) ---------- */
 const hm2h = s => +s.slice(0, 2) + +s.slice(3, 5) / 60;
 function qSleep() { const n = d('ngusom') || {}, s = d('settings') || {}; return n.bat ? (n.gio_ngu || '21:00') : ((s.gio_ngu || {}).ngu || '22:00'); }
 function qWake() { const s = d('settings') || {}; return (s.gio_ngu || {}).day || '06:00'; }
@@ -268,7 +269,6 @@ function clk24Tick() {
 }
 setInterval(clk24Tick, 1000);
 
-/* ---------- Trang chủ ---------- */
 let homeW = 'today';
 function exCard(x) {
   const t = x.bat_dau || x.han_dk, w = t ? { d: +vnDate(Date.parse(t)).slice(8), m: +vnDate(Date.parse(t)).slice(5, 7), y: vnDate(Date.parse(t)).slice(0, 4), hm: vnHM(t) } : null;
@@ -296,14 +296,15 @@ function renderHome() {
     '<section><h3>Lịch trong ngày <span>' + (sch.length + (walkLi ? 1 : 0)) + '</span></h3>' + (sch.length || walkLi ? '<ul class="dc-list">' + sch.map(e => dayLi(e, false, now)).join('') + walkLi + '</ul>' : '<p class="dc-empty">Hôm nay không có buổi học hay sự kiện.</p>') + '</section>' +
     '<section><h3>Việc cần làm hôm nay <span>' + (td.length + more.length + ((t || {}).viec || []).length) + '</span></h3>' +
     (viec || td.length || more.length ? '<ul class="dc-list dl">' + viec + td.map(e => dayLi(e, true, now)).join('') + more.map(e => dayLi(e, true, now).replace('<time>Hạn ', '<time>Hạn ' + hDM(e.start) + ' ')).join('') + '</ul>' : '<p class="dc-empty">Hôm nay không có việc nào có hạn.</p>') + '</section>';
-  $$('[data-campus]').forEach(x => x.innerHTML = '');   // bản đồ khuôn viên: tệp riêng, chưa có nguồn trong app (QUESTIONS)
+  campusMaps(ev);
   const nk = d('nk');
   const mo = ((nk && nk.mo) || []).filter(x => Date.parse(x.ket_thuc || x.bat_dau || x.han_dk || 0) >= now - 864e5).slice(0, 4);
   $('#home-ev').innerHTML = !nk ? NODATA : mo.length ? '<div class="xgrid">' + mo.map(exCard).join('') + '</div>' : '<p class="note">Chưa có sự kiện ngoại khoá sắp tới.</p>';
   $$('#home-work [data-w]').forEach(b => { b.setAttribute('aria-selected', b.dataset.w === homeW); b.onclick = () => { homeW = b.dataset.w; renderHome(); }; });
   let wk = '';
   if (!t) wk = NODATA;
-  else if (homeW === 'today') wk = (t.viec || []).map(x => taskLi(x.title, x.due ? 'hạn ' + vnHM(x.due) : '', x.due ? leftTxt(minsTo(x.due)) : '')).join('') + (t.han || []).filter(x => vnDate(Date.parse(x.due)) === today).map(x => taskLi(x.title, NGUON[x.nguon], leftTxt(minsTo(x.due)), 'soon')).join('');
+  else if (homeW === 'today') wk = (t.viec || []).map(x => taskLi(x.title, x.due ? 'hạn ' + vnHM(x.due) : '', x.due ? leftTxt(minsTo(x.due)) : '')).join('') +
+    td.concat(more).map(e => taskLi(e.title, (NGUON[e.dlKind] || '') + (evDay(e) !== today ? (NGUON[e.dlKind] ? ' · ' : '') + 'hạn ' + hDM(e.start) : ''), leftTxt(minsTo(e.start)), evDay(e) === today ? 'soon' : '')).join('');
   else if (homeW === 'course') wk = t.han_mon ? t.han_mon.map(x => taskLi(x.title, x.mon, leftTxt(minsTo(x.due)), minsTo(x.due) < 1440 ? 'soon' : '')).join('') : (t.han || []).filter(x => x.nguon === 'mooc').map(x => taskLi(x.title, NGUON[x.nguon], leftTxt(minsTo(x.due)))).join('');
   else wk = (t.han || []).filter(x => x.nguon === 'ctsv').map(x => taskLi(x.title, NGUON[x.nguon], leftTxt(minsTo(x.due)))).join('');
   $('#home-wk').innerHTML = !t ? NODATA : wk ? '<ul class="tasks">' + wk + '</ul>' : '<p class="note">Không có việc nào.</p>';
@@ -311,11 +312,37 @@ function renderHome() {
   $('#home-sl').innerHTML = hb.length ? hb.slice(0, 5).map(x => '<li>' + (x.url ? '<a href="' + esc(x.url) + '">' : '<span>') + esc(x.ten) + (x.han ? ' <small>hạn ' + hDM(x.han) + '</small>' : '') + (x.url ? '</a>' : '</span>') + '</li>').join('') : '<li class="note">Chưa đọc được danh sách học bổng.</li>';
   const st = d('study');
   renderHomeAI();
-  $('#home-pg').innerHTML = st && st.tin_tich_luy != null ? '<p><b>' + st.tin_tich_luy + '</b> / ' + ((st.khung || {}).tu || 128) + ' tín chỉ' + (st.cpa != null ? ' · CPA ' + esc(st.cpa) : '') + '</p><div class="wbar"><i style="width:' + Math.min(100, Math.round(100 * st.tin_tich_luy / ((st.khung || {}).tu || 128))) + '%"></i></div>' : '<p class="note">Tiến độ: chưa có dữ liệu.</p>';
+  $('#home-pg').innerHTML = gradHTML(st, now);
   const he = $('.h-hero-btn'); if (he) he.onclick = e => { e.preventDefault(); alert('Đổi ảnh nền làm ở máy tính.'); };
 }
 
-/* ---------- Thời khoá biểu ---------- */
+function semNow(now) { const x = new Date(now + 7 * 3600e3), y = x.getUTCFullYear(), m = x.getUTCMonth() + 1; return m >= 8 ? y * 10 + 1 : (y - 1) * 10 + 2; }
+function gradSems(st) {
+  if (st && Array.isArray(st.semesters) && st.semesters.length) return st.semesters.map(x => String(x.label || x.ma || x));
+  const main = ((st && st.ky) || []).map(k => String(k.ma)).filter(k => /^\d{4}[12]$/.test(k)).sort();
+  let c = main.length ? +main[0] : null;
+  if (!c) return [];
+  const out = []; for (let i = 0; i < 8; i++) { out.push(String(c)); c = c % 10 === 1 ? c + 1 : (Math.floor(c / 10) + 1) * 10 + 1; }
+  return out;
+}
+function gradHTML(st, now) {
+  if (!st) return NODATA;
+  const sems = gradSems(st), cur = String(st.ky_hien_tai || semNow(now)), idx = sems.indexOf(cur);
+  const min = (st.khung && st.khung.tu) || st.tong_tin || null, earned = st.tin_tich_luy;
+  const year = idx >= 0 ? Math.floor(idx / 2) + 1 : null, need = earned == null || !min ? null : Math.max(0, min - earned);
+  const enough = min && earned != null && earned >= min, pct = earned == null || !min ? 0 : Math.max(0, Math.min(100, earned / min * 100));
+  const miss = [earned == null ? 'điểm các môn đã đạt' : '', !min ? 'tổng tín của khung chương trình' : '', !sems.length ? 'danh sách môn theo kỳ' : ''].filter(Boolean);
+  const stt = enough ? 'Đủ tín' : idx >= 0 ? 'Còn ' + (sems.length - idx) + ' kỳ' : 'chưa có';
+  return '<div class="hp-top"><div><strong>' + (earned == null ? '–' : earned) + '<small>' + (min ? '/' + min : '') + ' tín</small></strong></div><span class="hp-st' + (enough ? ' ok' : '') + '">' + esc(stt) + '</span></div>' +
+    (min ? '<div class="hp-bar" role="meter" aria-label="Tín chỉ tích luỹ" aria-valuemin="0" aria-valuemax="' + min + '" aria-valuenow="' + (earned || 0) + '"><i style="width:' + pct + '%"></i></div>' : '') +
+    '<p class="hp-cap">' + (min ? 'Tín chỉ tích luỹ trên tổng ' + min + ' tín tối thiểu để tốt nghiệp.' : 'Tín chỉ đã tích luỹ.') + (miss.length ? ' Chưa có: ' + miss.join(', ') + '.' : '') + '</p>' +
+    (sems.length ? '<ol class="hp-lv" aria-label="Các kỳ học">' + sems.map((x, i) => '<li class="' + (i < idx ? 'done' : i === idx ? 'cur' : '') + '"' + (i === idx ? ' aria-current="step"' : '') + '><span>' + (i + 1) + '</span>' + esc(x) + '</li>').join('') + '</ol>' : '') +
+    '<dl class="hp-facts"><div><dt>Bạn đang là</dt><dd>' + (year ? 'Sinh viên năm ' + year : 'chưa có') + '</dd></div>' +
+    '<div><dt>Kỳ hiện tại</dt><dd>' + (idx >= 0 ? esc(cur) + ', kỳ ' + (idx + 1) + ' trên ' + sems.length : esc(cur)) + '</dd></div>' +
+    '<div><dt>Còn thiếu</dt><dd>' + (need == null ? 'chưa có' : need ? need + ' tín' : 'Không thiếu tín nào') + '</dd></div>' +
+    '<div><dt>Sau kỳ này</dt><dd>' + (idx >= 0 ? (sems.length - idx - 1 ? 'Còn ' + (sems.length - idx - 1) + ' kỳ nữa' : 'Đây là kỳ cuối') : 'chưa có') + '</dd></div></dl>';
+}
+
 let calMon = mondayOf(Date.now()), calSel = vnDate(Date.now()), calMonth = vnDate(Date.now()).slice(0, 7);
 function mondayOf(ms) { const d0 = midnight(vnDate(ms)), wd = (loc(ms).getUTCDay() + 6) % 7; return d0 - wd * 864e5; }
 function exHTML() {
@@ -325,6 +352,7 @@ function exHTML() {
     '<small>' + esc(r.code) + ' · ' + DOWS[loc(Date.parse(r.start)).getUTCDay()] + ' ' + hDM(r.start) + ' · ' + vnHM(r.start) + (r.room ? ' · phòng ' + esc(r.room) : '') + '</small></div><span class="h">' + leftTxt(minsTo(r.start)) + '</span></li>').join('') + '</ul>';
 }
 function renderCal() {
+  setTimeout(() => campusMaps(events()), 0);
   $('#cal-exams').innerHTML = exHTML();
   const now = Date.now(), ev = events(), c = d('classes') || {};
   const wkFrom = vnDate(calMon), wkTo = vnDate(calMon + 6 * 864e5);
@@ -354,7 +382,6 @@ function renderCal() {
   if (planPath) renderPlan();
 }
 let planPath = '';
-// Bảng kế hoạch tự học theo kiểu LifeAOS cũ (study_plan): summary + khối theo thứ. Máy chủ chưa có đường -> Chưa có dữ liệu.
 const gio = m => m == null ? '' : (Math.round(m / 6) / 10) + ' giờ';
 function renderPlan() {
   const out = $('#plan-out'), x = d(planPath);
@@ -416,9 +443,9 @@ function renderMonth(ev, now) {
   $('#cal-month').querySelectorAll('[data-d]').forEach(x => x.onclick = () => { calSel = x.dataset.d; renderCal(); });
 }
 
-/* ---------- Discipline Alarm ---------- */
 const PERM = [['notif', 'Thông báo'], ['fsi', 'Toàn màn hình khi gọi dậy'], ['exact', 'Báo thức đúng giờ'], ['camera', 'Camera (nhiệm vụ, nhảy)'],
-  ['loc', 'Vị trí chính xác'], ['loc_bg', 'Vị trí cả khi đóng app ("Cho phép mọi lúc")'], ['battery', 'Không tối ưu pin']];
+  ['loc', 'Vị trí chính xác'], ['loc_bg', 'Vị trí cả khi đóng app ("Cho phép mọi lúc")'], ['battery', 'Không tối ưu pin'],
+  ['activity', 'Đếm bước (cảm biến)'], ['usage', 'Đo lượt chạy iCTSV ("Truy cập dữ liệu sử dụng")']];
 function permsHTML() {
   let s = {}; try { s = JSON.parse(UC.perms() || '{}'); } catch (e) {}
   return '<ul class="kv">' + PERM.map(([k, n]) => '<li><span>' + n + '</span>' + (s[k] ? '<span class="ok">có</span>' : '<button class="ghost" onclick="UC.ask(\'' + k + '\')">Cấp</button>') + '</li>').join('') + '</ul>';
@@ -451,7 +478,6 @@ function renderAlarm() {
     if (s.locked) h += '<button class="ghost" onclick="UC.openFull(\'punctual\')">Xem màn đúng giờ</button>';
   }
   h += '</section><section class="wcard"><h2>Quyền cho gọi dậy · đúng giờ</h2><p class="wnote">Gọi dậy chiếm toàn màn hình, chuông ở luồng báo thức, nhảy trước camera; vị trí chỉ gửi khi sắp có hẹn / đang khoá.</p><div data-perms>' + permsHTML() + '</div></section>';
-  if ($('#al-body [data-aledform]')) return;   // đang sửa báo thức: không vẽ lại cả màn
   $('#al-body').innerHTML = h; renderAlarms(true);
   const ns = $('#al-ns');
   if (ns) ns.onclick = () => {
@@ -463,7 +489,6 @@ function renderAlarm() {
   };
 }
 
-/* ---------- Ví thời gian ---------- */
 function renderWallet() {
   const f = d('focus') || {}, w = d('wallet') || {}, a = f.dang_chay, fit = d('fitness') || {};
   const kw = fit.khung_di_bo, wk = $('#w-walk');
@@ -476,11 +501,10 @@ function renderWallet() {
   const fb = $('#w-fun'); fb.textContent = fun ? 'Dừng giải trí' : 'Bắt đầu giải trí'; fb.disabled = !fun && !(bal > 0);
   fb.onclick = () => { if (!confirm(fun ? 'Dừng giải trí?' : 'Bắt đầu giải trí? Phiên tập trung (nếu có) tạm dừng, tối đa 20 phút.')) return; fb.disabled = true; post('/api/phone/wallet/giai-tri', { action: fun ? 'end' : 'start' }, r => { postNote(r); UC.get(P.focus); UC.get(P.wallet); }); };
   const fc = $('#w-focus'), lk = lockTxt();
-  // Laptop tắt: tập trung trên điện thoại như app UC cũ (FocusOff) — không MSSV, ghi trên máy, gửi bù khi có đường; không khoá được app.
   let fo = {}; try { fo = JSON.parse(UC.focusOffState()); } catch (e) {}
   if (OK[P.health] === false || fo.active) {
     fc.dataset.k = 'off';
-    const ql = fo.cho_gui ? '<p class="wnote">Đang chờ gửi ' + fo.cho_gui + ' phiên lên máy tính.</p>' : '';
+    const ql = (fo.cho_gui ? '<p class="wnote">Đang chờ gửi ' + fo.cho_gui + ' phiên lên máy tính.</p>' : '') + (fo.tin ? '<p class="wnote">' + esc(fo.tin) + '</p>' : '');
     if (fo.active) {
       const mm = Math.floor(fo.left_s / 60), ss = fo.left_s % 60;
       fc.innerHTML = '<h2>' + (fo.phase === 'focus' ? 'Tập trung' : 'Nghỉ') + ' (laptop tắt)' + (fo.subject ? ' · ' + esc(fo.subject) : '') + '</h2><div class="wclock' + (fo.phase === 'focus' ? '' : ' brk') + '">' + p2(mm) + ':' + p2(ss) + '</div>' +
@@ -495,7 +519,9 @@ function renderWallet() {
         '<label>Gắn với môn / hạn<input id="fo-subj" placeholder="không bắt buộc"></label></div>' + ql + '<button class="primary wgo" id="fo-go">Bắt đầu tập trung</button><p class="wnote" id="fo-msg"></p>';
       $('#fo-go').onclick = () => { const e = UC.focusOffStart(+$('#fo-total').value, $('#fo-subj').value); if (e) $('#fo-msg').textContent = e; else renderWallet(); };
     }
-  } else if (a && a.loai !== 'fun') {
+  }
+  if (OK[P.health] !== false && !fo.active && fo.tin) { const n = $('#w-fo-tin') || (fc.insertAdjacentHTML('afterend', '<p class="wnote" id="w-fo-tin"></p>'), $('#w-fo-tin')); n.textContent = fo.tin; }
+  if (OK[P.health] === false || fo.active) {  } else if (a && a.loai !== 'fun') {
     fc.innerHTML = '<h2>Tập trung' + (a.mon ? ' · ' + esc(a.mon) : '') + (a.tam_dung ? ' · đang dừng' : '') + '</h2><div class="wclock">' + vnHM(a.bat_dau) + '</div><p class="wnote">Bắt đầu lúc ' + vnHM(a.bat_dau) + (a.tong ? ' · tổng ' + a.tong + ' phút' : '') + '</p>' +
       '<div class="row"><button class="ghost" id="w-pause">' + (a.tam_dung ? 'Tiếp tục' : 'Tạm dừng') + '</button></div>' + (lk ? '<p class="wnote">Điện thoại: ' + esc(lk) + '.</p>' : '');
     $('#w-pause').onclick = () => post('/api/phone/wallet/focus', { action: a.tam_dung ? 'resume' : 'pause' }, r => { postNote(r); UC.get(P.focus); });
@@ -509,7 +535,6 @@ function renderWallet() {
       '<button class="primary wgo" id="w-start" disabled>Bắt đầu tập trung</button><p class="wnote" id="w-fmsg"></p>' + (lk ? '<p class="wnote">Điện thoại: ' + esc(lk) + '.</p>' : '');
     const mi = $('#w-mssv');
     mi.oninput = () => { $('#w-start').disabled = !/^\d{8,9}$/.test(mi.value.trim()); };
-    // MSSV chỉ đi một chiều lên máy chủ để so; xoá khỏi ô ngay; không xếp hàng (Outbox từ chối thân có "mssv").
     $('#w-start').onclick = () => { const v = mi.value.trim(); mi.value = ''; $('#w-start').disabled = true;
       if (!online()) { $('#w-fmsg').textContent = 'Bắt đầu tập trung cần laptop đang bật (phải đối chiếu MSSV).'; return; }
       post('/api/phone/wallet/focus', { action: 'start', total: Number($('#w-total').value), subject: $('#w-subj').value, mssv: v }, r => { $('#w-fmsg').textContent = r.code === 200 ? 'Đã bắt đầu.' : r.code === 403 ? 'MSSV không khớp.' : r.code === 409 || r.code === 400 ? 'Chưa bắt đầu được: ' + ((r.body || {}).error || 'mã ' + r.code) : r.code === 404 ? 'Máy chủ chưa có chức năng này.' : (r.msg || 'Lỗi ' + r.code); fc.dataset.k = ''; UC.get(P.focus); }); };
@@ -519,7 +544,6 @@ function renderWallet() {
   if (fd && (fd.bat || fd.on)) fdb.innerHTML = '<h2>Ngày tập trung · đang bật</h2>' + (fd.lich || fd.study || []).map(x => '<p class="wnote">' + esc(x.tu || x[0]) + '–' + esc(x.den || x[1]) + ' ' + esc(x.loai || '') + '</p>').join('');
   else if (fdb.dataset.k !== 'form') {
     fdb.dataset.k = 'form';
-    // 3 ô như LifeAOS cũ: ngày hôm nay DD/MM/YY, MSSV, nhập lại MSSV. MSSV chỉ gửi thẳng máy chủ, xoá ô ngay, không xếp hàng.
     fdb.innerHTML = '<h2>Ngày tập trung</h2><p class="wnote">Lịch học cố định cả ngày tới 22:00, có nghỉ trưa, bữa ăn và giải trí vừa đủ. Chỉ bật được ngày không có lịch.</p>' +
       '<div class="wform"><label>Ngày hôm nay (DD/MM/YY)<input id="fd-ngay" inputmode="numeric" autocomplete="off" placeholder="dd/mm/yy"></label></div>' +
       '<div class="wform"><label>MSSV<input id="fd-m1" type="password" inputmode="numeric" autocomplete="off" maxlength="9"></label><label>Nhập lại MSSV<input id="fd-m2" type="password" inputmode="numeric" autocomplete="off" maxlength="9"></label></div>' +
@@ -570,7 +594,6 @@ function renderSuggest() {
   $$('#sg-list [data-sg]').forEach(b => b.onclick = () => { if (confirm('Nhờ Copilot làm: ' + b.textContent + '?')) post('/api/phone/suggest/run', { id: b.dataset.sg }); });
 }
 
-/* ---------- Học tập ---------- */
 let peTab = 'su';
 function renderSem() {
   const st = d('study');
@@ -610,7 +633,6 @@ function renderGrad() {
     '<section class="gsec' + (ok ? '' : ' locked') + '"><h2>2 · CPA</h2><p>CPA hiện tại: ' + esc(st.cpa ?? '–') + '</p></section>';
 }
 
-/* ---------- Ngoại khoá ---------- */
 let exTab = 'act', drlAsk = null;
 function renderDrl() {
   const nk = d('nk'), el = $('#ex-drl'), r = nk && nk.drl;
@@ -670,7 +692,6 @@ function runHTML() {
   return h;
 }
 
-/* ---------- Học bổng & Hành chính ---------- */
 function scholHTML() {
   const s = d('schol');
   if (!s) return NODATA;
@@ -700,7 +721,6 @@ function renderAdmin() {
   $('#adm').innerHTML = admHTML(true);
 }
 
-/* ---------- Tài liệu ---------- */
 let ibMon = '', ibMuc = '', ibQ = '', ibTu = 0;
 function renderInbox() {
   const ib = d(ibPath()) || d('inbox');
@@ -741,7 +761,6 @@ window.onUpload = j => {
   if (r.xong) { ibTu = 0; UC.get(ibPath()); }
 };
 function ibPath(tu) { const q = [ibMon && 'mon=' + encodeURIComponent(ibMon), ibMuc && 'muc=' + encodeURIComponent(ibMuc), ibQ && 'q=' + encodeURIComponent(ibQ), tu && 'tu=' + tu].filter(Boolean).join('&'); return P.inbox + (q ? '?' + q : ''); }
-// Các trang đã tải (50 tệp/trang) gộp lại theo thứ tự, như nút Xem thêm của LifeAOS cũ.
 function ibFiles() { const out = []; for (let k = 0; k <= ibTu; k += 50) { const x = d(ibPath(k)); if (!x) break; out.push(...(x.tep || [])); } return out; }
 function ibLast() { let x = null; for (let k = 0; k <= ibTu; k += 50) { const y = d(ibPath(k)); if (!y) break; x = y; } return x; }
 function upload(files) {
@@ -767,7 +786,6 @@ function renderRec() {
   $('#rec-list').innerHTML = ls && ls.phien ? ls.phien.map(x => '<div class="file">' + (x.ghi_chu_url ? '<a href="' + esc(x.ghi_chu_url) + '">' : '<b>') + esc(x.mon || 'Buổi ghi') + (x.ghi_chu_url ? '</a>' : '</b>') + '<small>' + vnHM(x.bat_dau) + ' ' + hDM(x.bat_dau) + ' · ' + esc(x.trang_thai || '') + '</small></div>').join('') || '<p class="note">Chưa có buổi ghi.</p>' : NODATA;
 }
 
-/* ---------- Trợ lý ---------- */
 let CHAT = [];
 try { CHAT = JSON.parse(localStorage.getItem('uc-chat') || '[]'); } catch (e) {}
 function renderChat() {
@@ -791,7 +809,6 @@ function renderChat() {
     });
   };
 }
-// Trò chuyện nhanh trên Trang chủ: /api/phone/ai/nhanh (một ghế trả lời, máy chủ không ghi lịch sử); chỉ giữ 4 tin cuối trên máy.
 function renderHomeAI() {
   const log = $('#hai-log'); if (!log) return;
   log.innerHTML = QCHAT.slice(-4).map(m => '<div class="msg ' + (m.me ? 'me' : 'bot') + '"><div class="bubble">' + esc(m.t) + '</div>' + (m.pend ? '<div class="pend">' + esc(m.pend) + '</div>' : '') + '</div>').join('') || '<p class="note">Hỏi nhanh về lịch, hạn, việc hôm nay. Muốn chi tiết thì mở Trợ lý đầy đủ.</p>';
@@ -817,7 +834,6 @@ function renderAbout() {
   $('#offline-re').onclick = () => UC.get(P.attend);
 }
 
-/* ---------- Máy chủ, Cài đặt ---------- */
 const STV = { tot: ['tốt', 'ok'], cho_thu_lai: ['chờ', 'wait'], hong: ['HỎNG', 'bad'] };
 const stv = s => (STV[s] || [s || '—', ''])[0], stc = s => (STV[s] || ['', ''])[1];
 function renderSrv() {
@@ -834,12 +850,13 @@ function renderSrv() {
   let ob = {}; try { ob = JSON.parse(UC.outbox() || '{}'); } catch (e) {}
   let last = []; try { last = JSON.parse(ob.gan_nhat || '[]'); } catch (e) {}
   o += '<section class="gsec"><h2>Thao tác chờ gửi</h2><ul class="kv">' + kvLi('Đang chờ', String(ob.cho || 0), 'gửi khi laptop tới được', ob.cho ? 'wait' : '') +
-    last.map(x => kvLi(x.path.replace('/api/phone/', ''), x.code === 200 ? 'đã gửi' : x.code === 404 ? 'máy chủ chưa có' : 'mã ' + x.code, vnHM(new Date(x.at).toISOString()), x.code === 200 ? 'ok' : 'bad')).join('') + '</ul></section>';
+    (ob.viec || []).map(x => kvLi(String(x.path).replace('/api/phone/', ''), x.can_may_tinh ? 'cần máy tính' : 'đang chờ', 'từ ' + vnHM(new Date(x.at).toISOString()) + ' · bỏ sau 24 giờ', 'wait')).join('') +
+    last.map(x => kvLi(x.path.replace('/api/phone/', ''), x.code === 200 ? 'đã gửi' : x.code === 404 ? 'máy chủ chưa có' : x.code === -1 ? 'hết hạn: máy tính tắt quá 24 giờ' : 'mã ' + x.code, vnHM(new Date(x.at).toISOString()), x.code === 200 ? 'ok' : 'bad')).join('') + '</ul></section>';
   $('#srv-body').innerHTML = o;
 }
 function renderSet() {
   const box = $('#set-body');
-  if (box.querySelector('#sv')) { box.querySelector('[data-perms]').innerHTML = permsHTML(); if (!box.querySelector('#ui-lang')) renderUiSet(); renderAlarms(); $('#logo-set').innerHTML = logoHTML(); bindLogo(); return; }
+  if (box.querySelector('#sv')) { box.querySelector('[data-perms]').innerHTML = permsHTML(); renderUiSet(); renderAlarms(); $('#logo-set').innerHTML = logoHTML(); bindLogo(); return; }
   let v = ''; try { v = UC.version(); } catch (e) {}
   box.innerHTML = '<section class="gsec setf"><h2>Kết nối laptop</h2><p>Trên laptop chạy <b>node tools/the-dien-thoai.mjs</b> trong thư mục LifeAOS: mã thiết bị được chép vào clipboard và máy in địa chỉ máy chủ. Dán vào đây một lần. Ô bỏ trống = giữ giá trị cũ.</p>' +
     '<label for="sv">Địa chỉ máy chủ</label><input id="sv" placeholder="http://100.x.y.z:8420" inputmode="url" autocomplete="off" spellcheck="false">' +
@@ -856,19 +873,14 @@ function renderSet() {
   renderUiSet(); renderAlarms(); $('#logo-set').innerHTML = logoHTML(); bindLogo();
 }
 
-/* ---------- Báo thức tuỳ chỉnh (Discipline Alarm + Cài đặt) ----------
-   Máy chủ quyết định: bản riêng chỉ nhận mốc SỚM hơn khung tối đa; từ chối thì hiện đúng lý do máy chủ trả. App không tự tính luật, không lưu cục bộ. */
-// Khuôn đã chốt 28/11: GET/POST /api/phone/wake/alarms {bao_thuc:[{id, gio, ten, bat, lap:{kieu:'thu'|'mot_lan'|'hang_ngay'|'hen_som', thu:[1..7] 1=T2 7=CN, ngay}, am:{ten, nguon:'may'|'tep', bat}}]}.
-// POST gửi cả danh sách; 409/400 hiện đúng ly_do, không lưu, không xếp hàng (chỉ lỗi mạng mới xếp). URI âm chỉ ở máy (UC.pickTone / Store "am:<id>"). Không có Snooze.
 const ALARM_WHY = { trong_khung_dem_chi_som_hon: 'Trong khung đêm chỉ đặt sớm hơn.', hen_som_qua_0630: 'Báo thức "khi có hẹn trước 7h" không quá 06:30.' };
 const DOW_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'], DOW_EN = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const AL_DEF = [
-  { id: 'a1', gio: '08:00', ten: 'Cuối tuần', bat: true, lap: { kieu: 'thu', thu: [6, 7] }, am: { ten: 'Homecoming', nguon: 'may', bat: true } },
-  { id: 'a2', gio: '07:00', ten: 'Ngày học', bat: true, lap: { kieu: 'thu', thu: [1, 2, 3, 4, 5] }, am: { ten: 'Homecoming', nguon: 'may', bat: true } },
-  { id: 'a3', gio: '06:00', ten: 'Hẹn 6h45', bat: true, lap: { kieu: 'hen_som' }, am: { ten: 'Homecoming', nguon: 'may', bat: true } }];
+  { id: 'a1', gio: '08:00', ten: 'Cuối tuần', bat: true, lap: { kieu: 'thu', thu: [6, 7] }, am: { ten: 'Homecoming', nguon: 'may', bat: true }, rung: true },
+  { id: 'a2', gio: '07:00', ten: 'Ngày học', bat: true, lap: { kieu: 'thu', thu: [1, 2, 3, 4, 5] }, am: { ten: 'Homecoming', nguon: 'may', bat: true }, rung: true },
+  { id: 'a3', gio: '06:00', ten: 'Hẹn 6h45', bat: true, lap: { kieu: 'hen_som' }, am: { ten: 'Homecoming', nguon: 'may', bat: true }, rung: true }];
 let AL_EDIT = null, AL_HC = null;
-// Máy chủ bản cũ trả {gio, thu:[0..6 0=CN], bat}: đổi sang khuôn mới để hiện.
-const alNorm = a => a.lap ? a : Object.assign({ id: 'o' + String(a.gio).replace(':', ''), ten: '', am: { ten: 'Homecoming', nguon: 'may', bat: true } }, a,
+const alNorm = a => a.lap ? a : Object.assign({ id: 'o' + String(a.gio).replace(':', ''), ten: '', am: { ten: 'Homecoming', nguon: 'may', bat: true }, rung: true }, a,
   { lap: (a.thu || []).length && a.thu.length < 7 ? { kieu: 'thu', thu: a.thu.map(x => x === 0 ? 7 : x) } : { kieu: 'hang_ngay' } });
 function lapTxt(l) {
   const en = UI.ngon_ngu === 'en', D = en ? DOW_EN : DOW_VI;
@@ -880,71 +892,97 @@ function lapTxt(l) {
 }
 function renderAlarms(force) {
   $$('[data-alarms]').forEach(box => {
-    if (!force && box.querySelector('[data-aledform]')) return;   // đang sửa: dữ liệu mới về không xoá ô đang gõ
     const b = d('baothuc'), raw = b && Array.isArray(b.bao_thuc) ? b.bao_thuc.map(alNorm) : null;
-    const saved = raw && raw.length > 0 && !b.mac_dinh, list = raw && raw.length ? raw : AL_DEF.map(x => JSON.parse(JSON.stringify(x)));   // mac_dinh: máy chủ trả 3 mặc định khi chưa có tệp
+    const saved = raw && raw.length > 0 && !b.mac_dinh, list = raw && raw.length ? raw : AL_DEF.map(x => JSON.parse(JSON.stringify(x)));
     if (AL_HC === null) { try { AL_HC = JSON.parse(UC.initTones(list.filter(x => (x.am || {}).nguon !== 'tep').map(x => x.id).join(','), 'Homecoming')).found; } catch (e) { AL_HC = false; } }
-    const goiY = ((d('wake') || {}).window || {}).max_wake;
     let h = '<h2>' + T('Báo thức tuỳ chỉnh') + '</h2><p class="wnote">Mỗi báo thức là giờ dậy tối đa. Không có báo lại (snooze). Trong khung đêm 22:00–06:00 chỉ đặt sớm hơn; máy tính quyết định.</p>';
     if (!raw) h += '<p class="nodata">' + (OK[P.baothuc] === false ? 'Máy tính chưa hỗ trợ báo thức tuỳ chỉnh. Dưới đây là 3 báo thức mặc định (chưa lưu).' : 'Chưa có dữ liệu.') + '</p>';
     else if (!saved) h += '<p class="pend">3 báo thức mặc định — chưa lưu trên máy tính. <button class="ghost" data-alsave>Lưu</button></p>';
     if (!AL_HC) h += '<p class="pend">Không thấy Homecoming, đang dùng âm mặc định.</p>';
-    h += '<ul class="kv">' + list.map((a, i) => '<li><span data-aledit="' + i + '" style="cursor:pointer"><b style="font-size:26px;letter-spacing:-.02em">' + esc(a.gio) + '</b><small>' + esc([a.ten, lapTxt(a.lap)].filter(Boolean).join(' · ')) +
-      ' · 🔔 ' + esc((a.am || {}).bat === false ? 'tắt âm' : (UC.toneName(a.id) || (a.am || {}).ten || 'âm mặc định')) + '</small></span><span><button class="' + (a.bat ? 'primary' : 'ghost') + '" data-altog="' + i + '"' + (raw ? '' : ' disabled') + '>' + (a.bat ? 'Bật' : 'Tắt') + '</button></span></li>').join('') + '</ul>';
+    h += btCardHTML(b);
+    h += '<ul class="al-list">' + list.map((a, i) => '<li' + (a.bat ? '' : ' class="off"') + '><button class="al-row" data-aledit="' + i + '"><b class="al-time">' + esc(a.gio) + '</b><small>' + esc([lapTxt(a.lap), a.ten].filter(Boolean).join(' · ')) + '</small>' +
+      '<small class="al-tone">' + esc((a.am || {}).bat === false ? 'Tắt âm' : (UC.toneName(a.id) || (a.am || {}).ten || 'Âm mặc định')) + '</small></button>' +
+      '<label class="al-sw"><input type="checkbox" data-altog="' + i + '"' + (a.bat ? ' checked' : '') + (raw ? '' : ' disabled') + '><i></i></label></li>').join('') + '</ul>';
     h += '<div class="row"><button class="ghost" data-aladd' + (raw ? '' : ' disabled') + '>+ Thêm báo thức</button></div><p class="pend" data-am></p>';
-    if (AL_EDIT) h += alEditHTML(AL_EDIT.a, goiY);
     box.innerHTML = h;
-    const say = r => { const m = box.querySelector('[data-am]'); const e = r.body || {}; const tu = e.ap_dung_tu || e.ap_dung || e.tu_dem;
-      if (m) m.textContent = r.code === 200 ? 'Máy tính đã nhận. ' + (tu ? 'Áp dụng từ đêm ' + tu + '.' : 'Áp dụng từ đêm bắt đầu sau lúc đặt.') : r.queued ? r.msg : r.code === 404 || r.code === 501 ? 'Máy tính chưa hỗ trợ.'
+    const say = r => { const m = box.querySelector('[data-am]'), s2 = $('#al-msg'); const e = r.body || {}; const tu = e.ap_dung_tu || e.ap_dung || e.tu_dem;
+      const txt = r.code === 200 ? 'Máy tính đã nhận. ' + (tu ? 'Áp dụng từ đêm ' + tu + '.' : 'Áp dụng từ đêm bắt đầu sau lúc đặt.') : r.queued ? r.msg : r.code === 404 || r.code === 501 ? 'Máy tính chưa hỗ trợ.'
         : e.ly_do || ALARM_WHY[e.error] || (Array.isArray(e.errors) ? e.errors.join('; ') : e.error) || r.msg || 'Máy tính từ chối (mã ' + r.code + ').';
-      if (r.code === 200) { AL_EDIT = null; UC.get(P.baothuc); renderAlarms(true); } };
+      if (r.code === 200) { alClose(); UC.get(P.baothuc); if (m) m.textContent = txt; } else if (s2) s2.textContent = txt; else if (m) m.textContent = txt; };
     const send = arr => post(P.baothuc, { bao_thuc: arr }, say);
     const sv = box.querySelector('[data-alsave]'); if (sv) sv.onclick = () => send(list);
-    box.querySelectorAll('[data-altog]').forEach(x => x.onclick = () => send(list.map((a, i) => i === +x.dataset.altog ? Object.assign({}, a, { bat: !a.bat }) : a)));
-    box.querySelectorAll('[data-aledit]').forEach(x => x.onclick = () => { AL_EDIT = { i: +x.dataset.aledit, a: JSON.parse(JSON.stringify(list[+x.dataset.aledit])) }; renderAlarms(true); });
+    const bc = box.querySelector('[data-btopen]'); if (bc) bc.onclick = () => btOpen(list, b, say);
+    const bs = box.querySelector('[data-btsw]'); if (bs) bs.onchange = () => { const g = btGet(b); g.bat = bs.checked; post(P.baothuc, { bao_thuc: list, gio_ngu: btOut(g) }, say); };
+    box.querySelectorAll('[data-altog]').forEach(x => x.onchange = () => send(list.map((a, i) => i === +x.dataset.altog ? Object.assign({}, a, { bat: x.checked }) : a)));
+    box.querySelectorAll('[data-aledit]').forEach(x => x.onclick = () => alOpen(+x.dataset.aledit, JSON.parse(JSON.stringify(list[+x.dataset.aledit])), list, send, !!raw));
     const add = box.querySelector('[data-aladd]');
     if (add) add.onclick = () => { if (list.length >= (b.toi_da_moc || 10)) { say({ code: 400, body: { ly_do: 'Tối đa ' + (b.toi_da_moc || 10) + ' báo thức.' } }); return; }
-      AL_EDIT = { i: -1, a: { id: 'a' + Date.now().toString(36).slice(-7), gio: goiY ? vnHM(goiY) : '06:00', ten: '', bat: true, lap: { kieu: 'hang_ngay' }, am: { ten: 'Homecoming', nguon: 'may', bat: true } } };
-      try { UC.initTones(AL_EDIT.a.id, 'Homecoming'); } catch (e) {} renderAlarms(true); };
-    if (AL_EDIT) alEditBind(box, list, send, !!raw);
+      const goiY = ((d('wake') || {}).window || {}).max_wake, a = { id: 'a' + Date.now().toString(36).slice(-7), gio: goiY ? vnHM(goiY) : '06:00', ten: '', bat: true, lap: { kieu: 'hang_ngay' }, am: { ten: 'Homecoming', nguon: 'may', bat: true } };
+      try { UC.initTones(a.id, 'Homecoming'); } catch (e) {} alOpen(-1, a, list, send, true); };
   });
 }
-function alEditHTML(a, goiY) {
-  const en = UI.ngon_ngu === 'en', D = en ? DOW_EN : DOW_VI, k = a.lap.kieu, th = a.lap.thu || [];
-  return '<section class="gsec setf" data-aledform><h2>' + (AL_EDIT.i < 0 ? 'Báo thức mới' : 'Sửa báo thức') + '</h2>' +
-    '<label>Lặp lại</label><select data-alk><option value="thu">Theo thứ trong tuần</option><option value="mot_lan">Chỉ một lần</option><option value="hang_ngay">Hàng ngày</option><option value="hen_som">Khi có lịch hẹn trước 7h sáng</option></select>' +
-    (k === 'thu' ? '<div class="row">' + D.map((x, i) => '<button class="' + (th.includes(i + 1) ? 'primary' : 'ghost') + '" data-ald="' + (i + 1) + '">' + x + '</button>').join('') + '</div>' : '') +
-    (k === 'mot_lan' ? '<label>Ngày</label><input type="date" data-aln value="' + esc(a.lap.ngay || vnDate(Date.now() + 864e5)) + '">' : '') +
-    '<label>Giờ dậy tối đa' + (goiY ? ' (gợi ý ' + vnHM(goiY) + ')' : '') + (k === 'hen_som' ? ' — không quá 06:30' : '') + '</label><input type="time" data-alg value="' + esc(a.gio) + '"' + (k === 'hen_som' ? ' max="06:30"' : '') + '>' +
-    '<label>Tên</label><input data-alt maxlength="40" value="' + esc(a.ten || '') + '">' +
-    '<label class="sw" style="margin-top:12px"><span>Âm báo: ' + esc(UC.toneName(a.id) || a.am.ten || 'âm mặc định') + '</span><input type="checkbox" data-ala style="width:auto"' + (a.am.bat !== false ? ' checked' : '') + '></label>' +
-    '<div class="row"><button class="ghost" data-alpm>Âm của máy</button><button class="ghost" data-alpf>Tệp trên điện thoại</button></div>' +
-    '<div class="row"><button class="primary" data-alok>Lưu</button><button class="ghost" data-alno>Huỷ</button>' + (AL_EDIT.i >= 0 ? '<button class="ghost" data-aldel>Xoá</button>' : '') + '</div></section>';
+function alRung(id, v) { let m = {}; try { m = JSON.parse(UC.prefGet('rung') || '{}'); } catch (e) {} if (v === undefined) return m[id] !== false; m[id] = v; try { UC.prefSet('rung', JSON.stringify(m)); } catch (e) {} }
+function alClose() { AL_EDIT = null; const s = $('#al-sheet'); if (s) s.remove(); }
+function alWheel(el, n, val, onPick) {
+  const H = 72; el.innerHTML = '<div class="al-pad"></div>' + Array.from({ length: n }, (_, i) => '<div class="al-n" data-v="' + i + '">' + p2(i) + '</div>').join('') + '<div class="al-pad"></div>';
+  const mark = () => { const v = Math.max(0, Math.min(n - 1, Math.round(el.scrollTop / H))); el.querySelectorAll('.al-n').forEach(x => x.classList.toggle('on', +x.dataset.v === v)); return v; };
+  el.scrollTop = val * H; mark();
+  let t = 0; el.onscroll = () => { mark(); clearTimeout(t); t = setTimeout(() => onPick(mark()), 120); };
+  el.querySelectorAll('.al-n').forEach(x => x.onclick = () => el.scrollTo({ top: +x.dataset.v * H, behavior: 'smooth' }));
+  return v => { el.scrollTop = v * H; mark(); };
 }
-function alEditBind(box, list, send, canSend) {
-  const a = AL_EDIT.a, f = box.querySelector('[data-aledform]'), q = s => f.querySelector(s);
-  const keep = () => { a.gio = q('[data-alg]').value || a.gio; a.ten = q('[data-alt]').value; a.am.bat = q('[data-ala]').checked; const n = q('[data-aln]'); if (n) a.lap.ngay = n.value; };
-  q('[data-alk]').value = a.lap.kieu;
-  q('[data-alk]').onchange = e => { keep(); a.lap = { kieu: e.target.value, thu: e.target.value === 'thu' ? (a.lap.thu && a.lap.thu.length ? a.lap.thu : [1, 2, 3, 4, 5]) : undefined }; if (a.lap.kieu === 'hen_som' && a.gio > '06:30') a.gio = '06:30'; renderAlarms(true); };
-  f.querySelectorAll('[data-ald]').forEach(x => x.onclick = () => { keep(); const v = +x.dataset.ald, t = a.lap.thu || []; a.lap.thu = t.includes(v) ? t.filter(y => y !== v) : t.concat([v]).sort(); renderAlarms(true); });
-  q('[data-alpm]').onclick = () => { keep(); UC.pickTone(a.id, false); };
-  q('[data-alpf]').onclick = () => { keep(); UC.pickTone(a.id, true); };
-  q('[data-alno]').onclick = () => { AL_EDIT = null; renderAlarms(true); };
-  const del = q('[data-aldel]'); if (del) del.onclick = () => { if (confirm('Xoá báo thức này?')) send(list.filter((x, i) => i !== AL_EDIT.i)); };
-  q('[data-alok]').onclick = () => {
-    keep();
-    const m = box.querySelector('[data-am]');
-    if (a.lap.kieu === 'hen_som' && a.gio > '06:30') { m.textContent = 'Báo thức "khi có hẹn trước 7h" không quá 06:30.'; return; }
-    if (a.lap.kieu === 'thu' && !(a.lap.thu || []).length) { m.textContent = 'Chọn ít nhất một thứ.'; return; }
-    if (!canSend) { m.textContent = 'Máy tính chưa hỗ trợ báo thức tuỳ chỉnh.'; return; }
+function alOpen(idx, a, list, send, canSend) {
+  alClose(); AL_EDIT = { i: idx, a };
+  const en = UI.ngon_ngu === 'en', D = en ? DOW_EN : DOW_VI;
+  document.body.insertAdjacentHTML('beforeend', '<div id="al-sheet" class="al-sheet" role="dialog" aria-label="Sửa báo thức"><div class="al-wheels"><div class="al-col" id="al-h"></div><b class="al-colon">:</b><div class="al-col" id="al-m"></div></div>' +
+    '<div class="al-card"><div class="al-rep"><span id="al-rept"></span><button class="al-cal" id="al-cal" aria-label="Chọn ngày (chỉ 1 lần)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></button><input type="date" id="al-date" class="al-hide"></div>' +
+    '<div class="al-days">' + D.map((x, i) => '<button data-ald="' + (i + 1) + '">' + x + '</button>').join('') + '</div>' +
+    '<button class="al-chip" id="al-hen">' + (en ? 'When there is an appointment before 7 AM' : 'Khi có lịch hẹn trước 7h sáng') + '</button>' +
+    '<input class="al-name" id="al-name" maxlength="40" placeholder="' + (en ? 'Alarm name' : 'Tên báo thức') + '" value="' + esc(a.ten || '') + '">' +
+    '<div class="al-line"><button class="al-txt" id="al-tone"><span>' + (en ? 'Sound' : 'Âm báo') + '</span><small id="al-tonen"></small></button><label class="al-sw"><input type="checkbox" id="al-ama"' + (a.am.bat !== false ? ' checked' : '') + '><i></i></label></div>' +
+    '<div class="al-pick" id="al-pick" hidden><button class="ghost" id="al-pm">' + (en ? 'Phone sounds' : 'Âm có sẵn của máy') + '</button><button class="ghost" id="al-pf">' + (en ? 'Audio file' : 'Tệp âm trong máy') + '</button></div>' +
+    '<div class="al-line"><span class="al-txt"><span>' + (en ? 'Vibration' : 'Rung') + '</span><small>' + (en ? 'Vibrate with the alarm' : 'Rung kèm chuông') + '</small></span><label class="al-sw"><input type="checkbox" id="al-vib"' + ((a.rung !== undefined ? a.rung : alRung(a.id)) ? ' checked' : '') + '><i></i></label></div>' +
+    '<p class="pend" id="al-msg"></p>' + (idx >= 0 ? '<button class="ghost al-del" id="al-del">' + (en ? 'Delete alarm' : 'Xoá báo thức') + '</button>' : '') + '</div>' +
+    '<div class="al-bar"><button id="al-no">' + (en ? 'Cancel' : 'Huỷ') + '</button><i></i><button id="al-ok">' + (en ? 'Save' : 'Lưu') + '</button></div></div>');
+  const S = $('#al-sheet'), q = s => S.querySelector(s), msg = t => { q('#al-msg').textContent = t; };
+  let hh = +a.gio.slice(0, 2), mm = +a.gio.slice(3, 5);
+  const clamp = () => { if (a.lap.kieu === 'hen_som' && hh * 60 + mm > 390) { hh = 6; mm = 30; setH(6); setM(30); msg(en ? 'Max 06:30 for this repeat.' : 'Báo thức "khi có hẹn trước 7h" không quá 06:30.'); } };
+  const setH = alWheel(q('#al-h'), 24, hh, v => { hh = v; clamp(); }), setM = alWheel(q('#al-m'), 60, mm, v => { mm = v; clamp(); });
+  const paint = () => {
+    const k = a.lap.kieu, th = a.lap.thu || [];
+    q('#al-rept').textContent = lapTxt(a.lap);
+    S.querySelectorAll('[data-ald]').forEach(x => x.classList.toggle('on', k === 'hang_ngay' || (k === 'thu' && th.includes(+x.dataset.ald))));
+    q('#al-hen').classList.toggle('on', k === 'hen_som');
+    q('#al-tonen').textContent = q('#al-ama').checked ? (UC.toneName(a.id) || a.am.ten || (en ? 'Default alarm' : 'Âm mặc định')) : (en ? 'Off' : 'Tắt');
+  };
+  S.querySelectorAll('[data-ald]').forEach(x => x.onclick = () => {
+    const v = +x.dataset.ald; let th = a.lap.kieu === 'hang_ngay' ? [1, 2, 3, 4, 5, 6, 7] : a.lap.kieu === 'thu' ? (a.lap.thu || []).slice() : [];
+    th = th.includes(v) ? th.filter(y => y !== v) : th.concat([v]).sort();
+    a.lap = th.length === 7 ? { kieu: 'hang_ngay' } : th.length ? { kieu: 'thu', thu: th } : { kieu: 'mot_lan', ngay: vnDate(Date.now() + 864e5) };
+    paint();
+  });
+  q('#al-hen').onclick = () => { a.lap = a.lap.kieu === 'hen_som' ? { kieu: 'hang_ngay' } : { kieu: 'hen_som' }; clamp(); paint(); };
+  q('#al-cal').onclick = () => { const di = q('#al-date'); di.value = a.lap.ngay || vnDate(Date.now() + 864e5); try { di.showPicker(); } catch (e) { di.click(); } };
+  q('#al-date').onchange = e => { if (e.target.value) { a.lap = { kieu: 'mot_lan', ngay: e.target.value }; paint(); } };
+  q('#al-tone').onclick = () => { const pk = q('#al-pick'); pk.hidden = !pk.hidden; };
+  q('#al-pm').onclick = () => UC.pickTone(a.id, false);
+  q('#al-pf').onclick = () => UC.pickTone(a.id, true);
+  q('#al-ama').onchange = paint;
+  q('#al-no').onclick = alClose;
+  const del = q('#al-del'); if (del) del.onclick = () => { if (confirm(en ? 'Delete this alarm?' : 'Xoá báo thức này?')) send(list.filter((x, i) => i !== idx)); };
+  q('#al-ok').onclick = () => {
+    a.gio = p2(hh) + ':' + p2(mm); a.ten = q('#al-name').value.trim(); a.am.bat = q('#al-ama').checked;
+    if (a.lap.kieu === 'hen_som' && a.gio > '06:30') { msg('Báo thức "khi có hẹn trước 7h" không quá 06:30.'); return; }
+    a.rung = q('#al-vib').checked; alRung(a.id, a.rung);
+    if (!canSend) { msg('Máy tính chưa hỗ trợ báo thức tuỳ chỉnh.'); return; }
     const out = JSON.parse(JSON.stringify(a)); if (out.lap.kieu !== 'thu') delete out.lap.thu; if (out.lap.kieu !== 'mot_lan') delete out.lap.ngay;
     const tn = UC.toneName(a.id); if (tn) out.am.ten = tn;
     if (out.am.bat === false) out.am.nguon = 'tat'; else if (out.am.nguon === 'tat') out.am.nguon = 'may';
-    send(AL_EDIT.i < 0 ? list.concat([out]) : list.map((x, i) => i === AL_EDIT.i ? out : x));
+    send(idx < 0 ? list.concat([out]) : list.map((x, i) => i === idx ? out : x));
   };
+  paint();
 }
-window.onTone = (id, j) => { let r = {}; try { r = JSON.parse(j); } catch (e) {} if (AL_EDIT && AL_EDIT.a.id === id && r.ok) { AL_EDIT.a.am.ten = r.ten; AL_EDIT.a.am.nguon = r.nguon; } renderAlarms(true); };
-// Logo trường: công tắc theo settings.logo_bat (máy chủ). Bật phải chọn ảnh — đường tải ảnh logo chưa có thì báo chưa hỗ trợ.
+window.onTone = (id, j) => { let r = {}; try { r = JSON.parse(j); } catch (e) {} if (AL_EDIT && AL_EDIT.a.id === id && r.ok) { AL_EDIT.a.am.ten = r.ten; AL_EDIT.a.am.nguon = r.nguon; const t = $('#al-tonen'); if (t) t.textContent = r.ten; const pk = $('#al-pick'); if (pk) pk.hidden = true; } renderAlarms(true); };
 function logoHTML() {
   const s = d('settings') || {}, on = s.logo_bat !== false;
   return '<h2>' + T('Logo trường') + '</h2><div class="sw"><span class="wnote">' + (on ? 'Đang hiện logo trên thanh trên và trang chủ.' : 'Logo đang ẩn.') + '</span><button class="ghost" id="logo-sw">' + (on ? 'Tắt logo' : 'Bật logo (chọn ảnh)') + '</button></div><p class="pend" id="logo-m"></p>';
@@ -958,9 +996,70 @@ function bindLogo() {
   };
 }
 
-/* ---------- Cài đặt giao diện: ngôn ngữ, múi giờ, khối Đại học, thứ tự khối trang chính ----------
-   Lưu cục bộ (UC.prefSet) làm bản tạm; gửi máy chủ qua POST /api/phone/settings {giao_dien} (Outbox khi lỗi mạng).
-   Máy chủ chưa nhận (404/501) -> giữ cờ "chưa đồng bộ máy tính"; khi GET settings có giao_dien và máy không còn bản chờ thì lấy theo máy chủ. */
+const btBed = () => { const g = (d('baothuc') || {}).gio_ngu; if (g && g.ngu) return g.ngu; const n = d('ngusom') || {}; return n.bat ? (n.gio_ngu || '21:00') : '22:00'; };
+const btRange = () => { const k = ((d('baothuc') || {}).gio_ngu || {}).khoang_day; return Array.isArray(k) && k.length === 2 ? [BT.toMin(k[0]), BT.toMin(k[1])] : [BT.WAKE_MIN, BT.WAKE_MAX]; };
+const btOut = g => ({ bat: g.bat, gio_day: g.gio_day, thu: g.thu, bao_thuc_bat: g.bao_thuc_bat, am: g.am, rung: g.rung });
+function btGet(b) {
+  const g = b && b.gio_ngu ? JSON.parse(JSON.stringify(b.gio_ngu)) : null, mw = ((d('wake') || {}).window || {}).max_wake;
+  return Object.assign({ bat: false, gio_day: '07:00', thu: [1, 2, 3, 4, 5], bao_thuc_bat: true, am: { ten: 'Homecoming', nguon: 'may', bat: true }, rung: true }, g || {});
+}
+const SUN = '<svg class="bt-ic sun" viewBox="0 0 24 24"><circle cx="12" cy="15" r="4.5"/><path d="M12 5v3M4.5 9.5l2 1.5M19.5 9.5l-2 1.5M3 15h2M19 15h2"/></svg>';
+const MOON = '<svg class="bt-ic moon" viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 15.4A7 7 0 0 1 15.5 3.5z"/></svg>';
+function btCardHTML(b) {
+  const g = btGet(b), en = UI.ngon_ngu === 'en', D = en ? DOW_EN : DOW_VI;
+  return '<div class="bt-card"><button class="bt-top" data-btopen><span>' + MOON + '<b>' + btBed() + '</b></span><span>' + SUN + '<b>' + esc(g.gio_day) + '</b></span></button>' +
+    '<div class="bt-foot"><span class="bt-days">' + D.map((x, i) => '<i class="' + ((g.thu || []).includes(i + 1) ? 'on' : '') + '">' + x + '</i>').join('') + '</span>' +
+    '<label class="al-sw"><input type="checkbox" data-btsw' + (g.bat ? ' checked' : '') + (b ? '' : ' disabled') + '><i></i></label></div></div>';
+}
+function btOpen(list, b, say) {
+  alClose();
+  const g = btGet(b), en = UI.ngon_ngu === 'en', D = en ? DOW_EN : DOW_VI, bed = btBed();
+  AL_EDIT = { i: -2, a: { id: 'gio_ngu', am: g.am } };
+  const R = 120, C = 150, pt = (min, r) => { const a = (min / 1440 * 360 - 90) * Math.PI / 180; return [C + r * Math.cos(a), C + r * Math.sin(a)]; };
+  let ticks = ''; for (let i = 0; i < 96; i++) { const [x0, y0] = pt(i * 15, i % 4 ? 95 : 90), [x1, y1] = pt(i * 15, 100); ticks += '<line x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y1 + '" class="bt-tk' + (i % 4 ? '' : ' h') + '"/>'; }
+  const nums = [[0, '0'], [360, '6'], [720, '12'], [1080, '18']].map(([m, s]) => { const [x, y] = pt(m, 80); return '<text x="' + x + '" y="' + (y + 5) + '" class="bt-num">' + s + '</text>'; }).join('');
+  document.body.insertAdjacentHTML('beforeend', '<div id="al-sheet" class="al-sheet" role="dialog" aria-label="Giờ ngủ"><svg id="bt-ring" class="bt-ring" viewBox="0 0 300 300">' +
+    '<circle cx="150" cy="150" r="' + R + '" class="bt-track"/><path id="bt-arc" class="bt-arc"/>' + ticks + nums +
+    '<g id="bt-bed" class="bt-knob"><circle r="17"/><text y="5">🛏</text></g><g id="bt-wake" class="bt-knob drag"><circle r="17"/><text y="5">⏰</text></g>' +
+    '<text x="150" y="140" class="bt-c">🛏 ' + bed + '</text><text x="150" y="176" class="bt-c big" id="bt-wt"></text></svg>' +
+    '<p class="bt-sleep" id="bt-sleep"></p><p class="pend" style="text-align:center">' + (en ? 'Bedtime is fixed at ' : 'Giờ ngủ cố định ') + bed + (d('ngusom') && d('ngusom').bat ? (en ? ' (early sleep on)' : ' (đang bật Ngủ sớm)') : '') + '</p>' +
+    '<div class="al-card"><div class="al-days">' + D.map((x, i) => '<button data-btd="' + (i + 1) + '">' + x + '</button>').join('') + '</div>' +
+    '<div class="al-line"><span class="al-txt"><span>' + (en ? 'Wake-up alarm' : 'Báo thức dậy') + '</span><small>' + (en ? 'Off = sound only, still locked until you wake' : 'Tắt = chỉ bỏ tiếng, vẫn khoá tới khi dậy') + '</small></span><label class="al-sw"><input type="checkbox" id="bt-ab"' + (g.bao_thuc_bat ? ' checked' : '') + '><i></i></label></div>' +
+    '<div class="al-line"><button class="al-txt" id="al-tone"><span>' + (en ? 'Sound' : 'Âm báo') + '</span><small id="al-tonen"></small></button><label class="al-sw"><input type="checkbox" id="al-ama"' + (g.am.bat !== false ? ' checked' : '') + '><i></i></label></div>' +
+    '<div class="al-pick" id="al-pick" hidden><button class="ghost" id="al-pm">' + (en ? 'Phone sounds' : 'Âm có sẵn của máy') + '</button><button class="ghost" id="al-pf">' + (en ? 'Audio file' : 'Tệp âm trong máy') + '</button></div>' +
+    '<div class="al-line"><span class="al-txt"><span>' + (en ? 'Vibration' : 'Rung') + '</span></span><label class="al-sw"><input type="checkbox" id="al-vib"' + (g.rung !== false ? ' checked' : '') + '><i></i></label></div>' +
+    '<p class="pend" id="al-msg"></p></div><div class="al-bar"><button id="al-no">' + (en ? 'Cancel' : 'Huỷ') + '</button><i></i><button id="al-ok">' + (en ? 'Save' : 'Lưu') + '</button></div></div>');
+  const S = $('#al-sheet'), q = s => S.querySelector(s), svg = q('#bt-ring');
+  let wake = BT.toMin(g.gio_day);
+  const draw = () => {
+    const b0 = BT.toMin(bed), [bx, by] = pt(b0, R), [wx, wy] = pt(wake, R), span = BT.sleepMin(bed, BT.toHM(wake));
+    q('#bt-arc').setAttribute('d', 'M' + bx + ' ' + by + ' A' + R + ' ' + R + ' 0 ' + (span > 720 ? 1 : 0) + ' 1 ' + wx + ' ' + wy);
+    q('#bt-bed').setAttribute('transform', 'translate(' + bx + ' ' + by + ')'); q('#bt-wake').setAttribute('transform', 'translate(' + wx + ' ' + wy + ')');
+    q('#bt-wt').textContent = '⏰ ' + BT.toHM(wake); q('#bt-sleep').textContent = BT.sleepTxt(bed, BT.toHM(wake), en);
+  };
+  const ang = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * 300 - C, y = (ev.clientY - r.top) / r.height * 300 - C; return (Math.atan2(y, x) * 180 / Math.PI + 90 + 360) % 360; };
+  let drag = false;
+  q('#bt-wake').addEventListener('pointerdown', e => { drag = true; svg.setPointerCapture(e.pointerId); e.preventDefault(); });
+  svg.addEventListener('pointermove', e => { if (drag) { const [lo, hi] = btRange(); wake = BT.angleToWake(ang(e), lo, hi); draw(); } });
+  svg.addEventListener('pointerup', () => { drag = false; });
+  let th = (g.thu || []).slice();
+  const paint = () => { S.querySelectorAll('[data-btd]').forEach(x => x.classList.toggle('on', th.includes(+x.dataset.btd))); q('#al-tonen').textContent = q('#al-ama').checked ? (UC.toneName('gio_ngu') || g.am.ten || 'Âm mặc định') : (en ? 'Off' : 'Tắt'); };
+  S.querySelectorAll('[data-btd]').forEach(x => x.onclick = () => { const v = +x.dataset.btd; th = th.includes(v) ? th.filter(y => y !== v) : th.concat([v]).sort(); paint(); });
+  q('#al-tone').onclick = () => { const pk = q('#al-pick'); pk.hidden = !pk.hidden; };
+  q('#al-pm').onclick = () => UC.pickTone('gio_ngu', false);
+  q('#al-pf').onclick = () => UC.pickTone('gio_ngu', true);
+  q('#al-ama').onchange = paint;
+  q('#al-no').onclick = alClose;
+  q('#al-ok').onclick = () => {
+    const out = { bat: g.bat !== false, gio_day: BT.toHM(wake), thu: th, bao_thuc_bat: q('#bt-ab').checked, rung: q('#al-vib').checked,
+      am: { ten: UC.toneName('gio_ngu') || g.am.ten || 'Homecoming', nguon: q('#al-ama').checked ? (g.am.nguon === 'tat' ? 'may' : g.am.nguon || 'may') : 'tat', bat: q('#al-ama').checked } };
+    if (!th.length) { q('#al-msg').textContent = en ? 'Pick at least one day.' : 'Chọn ít nhất một thứ.'; return; }
+    if (!b) { q('#al-msg').textContent = 'Máy tính chưa hỗ trợ.'; return; }
+    post(P.baothuc, { bao_thuc: list, gio_ngu: out }, say);
+  };
+  draw(); paint();
+}
+
 const HOME_BLOCKS = [['home-welcome', 'Chào mừng'], ['home-time', 'Lịch và thời gian'], ['home-ai', 'Trò chuyện nhanh với AI'], ['home-events', 'Sự kiện'],
   ['home-work', 'Công việc'], ['home-services', 'Dịch vụ sinh viên'], ['home-two', 'Học bổng · Đường tới tốt nghiệp']];
 const UI_DEF = { ngon_ngu: 'vi', mui_gio: 'Asia/Ho_Chi_Minh', khoi_dai_hoc: true, thu_tu_trang_chu: HOME_BLOCKS.map(x => x[0]) };
@@ -968,7 +1067,8 @@ let UI = JSON.parse(JSON.stringify(UI_DEF)), UI_SYNC = '', UI_KEY = '';
 function uiLoad() { try { const s = UC.prefGet('cfg'); if (s) Object.assign(UI, JSON.parse(s)); UI_SYNC = UC.prefGet('cfg_sync') || ''; } catch (e) {} }
 function uiFromServer() {
   const g = (d('settings') || {}).giao_dien;
-  if (g && UI_SYNC !== 'cho') { Object.assign(UI, g); UI_SYNC = 'ok'; try { UC.prefSet('cfg', JSON.stringify(UI)); UC.prefSet('cfg_sync', 'ok'); } catch (e) {} }
+  if (g && UI_SYNC !== 'cho') { Object.assign(UI, g, { thu_tu_trang_chu: (g.thu_tu_trang_chu || []).length ? g.thu_tu_trang_chu : UI.thu_tu_trang_chu }); UI_SYNC = 'ok'; try { UC.prefSet('cfg', JSON.stringify(UI)); UC.prefSet('cfg_sync', 'ok'); } catch (e) {} }
+  else if (g && UI_SYNC === 'cho' && !window.__uiRetry) { window.__uiRetry = 1; post('/api/phone/settings', { giao_dien: UI }, r => { if (r.code === 200) { UI_SYNC = 'ok'; try { UC.prefSet('cfg_sync', 'ok'); } catch (e) {} renderUiSet(); } }); }
 }
 function uiSave() {
   try { UC.prefSet('cfg', JSON.stringify(UI)); UC.prefSet('cfg_sync', 'cho'); } catch (e) {}
@@ -1022,7 +1122,6 @@ function renderUiSet() {
   box.querySelectorAll('[data-dn]').forEach(b => b.onclick = () => mv(+b.dataset.dn, +b.dataset.dn + 1));
 }
 
-/* ---------- mở app ---------- */
 uiLoad();
 const c0 = cfg();
 if (!c0.server || !c0.hasToken) show('set'); else { show(TAB); load(); }

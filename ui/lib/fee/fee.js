@@ -1,9 +1,6 @@
-// Kiểm giá đơn vị học phí người dùng tự sửa; mức học phí thật thuộc gói trường.
-// PRICE_MIN, PRICE_STEP theo ô nhập bản cũ; PRICE_MAX tự đặt để chặn gõ thừa số 0.
 export const PRICE_MIN = 50_000;
 export const PRICE_STEP = 1_000;
 export const PRICE_MAX = 10_000_000;
-/** Giá đơn vị (đồng / tín chỉ học phí): số nguyên, PRICE_MIN..PRICE_MAX, bội của PRICE_STEP. */
 export function checkUnitPrice(raw) {
     const s = String(raw ?? '').trim();
     if (!/^\d+$/.test(s))

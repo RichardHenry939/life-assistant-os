@@ -1,4 +1,3 @@
-// Khối "Tài khoản trường" trong Giới thiệu và cài đặt: trạng thái đồng bộ + nút mở trang nhập một lần (POST chỉ nhận từ 127.0.0.1).
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const yn = (v) => (v === true ? 'đã cất' : v === false ? 'chưa có' : 'chưa kiểm');

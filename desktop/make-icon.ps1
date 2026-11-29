@@ -1,4 +1,3 @@
-# Ve uc.ico (16-256 px): o vuong bo goc mau xanh UC, chu "UC" trang.
 Add-Type -AssemblyName System.Drawing
 $out = Join-Path $PSScriptRoot 'uc.ico'
 $sizes = 16, 24, 32, 48, 64, 128, 256

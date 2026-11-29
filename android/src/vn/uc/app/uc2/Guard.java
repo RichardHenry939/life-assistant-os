@@ -25,8 +25,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Vòng nền (chạy trong NotifyService): hỏi /api/phone/wake (M12) và /api/phone/punctual (bản chiếu punctual-state của M08),
- *  hiện màn gọi dậy / đúng giờ, đặt báo thức chính xác, gửi vị trí CHỈ quanh cuộc hẹn có địa điểm / khi đang khoá (tiết kiệm pin). */
 final class Guard {
     static final String CH_WAKE = "uc2_wake", CH_TIME = "uc2_punctual";
     static final int NID_WAKE = 41, NID_TIME = 42;
@@ -42,7 +40,6 @@ final class Guard {
         Context a = c.getApplicationContext();
         run = true;
         if (!screenRx) {
-            // Mở màn hình lúc được dậy sớm = đã thức -> hỏi ngay, không chờ tới lượt 1 phút.
             android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_USER_PRESENT);
             f.addAction(Intent.ACTION_SCREEN_ON);
             BroadcastReceiver r = new BroadcastReceiver() { @Override public void onReceive(Context x, Intent i) { kick(); } };
@@ -58,7 +55,6 @@ final class Guard {
 
     static void channels(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        // Gọi dậy phải IM LẶNG: âm thanh (khi quá giờ tối đa) do Ring phát ở luồng báo thức, không qua kênh.
         NotificationChannel w = new NotificationChannel(CH_WAKE, "LifeAOS: gọi dậy", NotificationManager.IMPORTANCE_HIGH);
         w.setSound(null, null); w.enableVibration(false); w.setBypassDnd(true);
         nm.createNotificationChannel(w);
@@ -88,11 +84,11 @@ final class Guard {
 
     static boolean ok(JSONObject r) { return r != null && r.optInt("code") == 200 && r.optJSONObject("body") != null; }
 
-    /** Một lượt; trả số ms chờ tới lượt sau. */
     static long tick(Context c) {
         if (!Store.hasToken(c)) { Ring.stop(); return 300_000; }
         long now = System.currentTimeMillis();
         Outbox.flush(c);
+        try { Phone.adbWifi(c); Phone.steps(c, now); } catch (Exception e) { android.util.Log.w("UC2P", "phone " + e); }
         FocusOff.tick(c);
         String pend = Store.pref(c, "jump_pending");
         if (!pend.isEmpty()) {
@@ -102,22 +98,32 @@ final class Guard {
 
         JSONObject wr = parse(Store.get(c, WAKE));
         boolean online = ok(wr);
-        if (online) Store.get(c, ALARMS);   // bản lưu danh sách báo thức để chọn âm khi mất máy chủ
+        if (online) Store.get(c, ALARMS);
+        Local.seed(c);
+        if (online && (now - Store.prefL(c, "sync_at") > 5 * 60_000L || "1".equals(Db.of(c).meta("can_gui")))) { Local.sync(c, now); Store.putL(c, "sync_at", now); }
         JSONObject ws = online ? wr.optJSONObject("body") : parse(Store.cached(c, WAKE));
         JSONObject win = ws == null ? null : ws.optJSONObject("window");
         long minW = iso(win, "min_wake"), maxW = iso(win, "max_wake");
         boolean done = ws != null && ws.optJSONObject("proof") != null && ws.optJSONObject("proof").optBoolean("done");
         String minS = win == null ? "" : win.optString("min_wake", "");
+        try {
+            WakeRule.Win lw = Local.window(Db.of(c), Local.targetDay(now));
+            long lmin = WakeRule.ms(lw.minWake), lmax = WakeRule.ms(lw.maxWake);
+            boolean same = win != null && win.optString("max_wake", "").startsWith(lw.maxWake.substring(0, 10));
+            if (!online || !same || lmax < maxW) {
+                online = false;
+                if (!same) { minW = lmin; minS = lw.minWake; maxW = lmax; } else maxW = Math.min(maxW, lmax);
+                Store.put(c, "wake_local", lw.maxWake + "|" + (lw.baoThuc == null ? "" : lw.baoThuc));
+            }
+        } catch (Exception e) { android.util.Log.w("UC2G", "local " + e); }
         done = done || (!minS.isEmpty() && minS.equals(Store.pref(c, "wake_done")));
         alarm(c, maxW, 2, true);
         int scr = Sched.wake(online, ws == null ? "" : ws.optString("phase"), now, minW, maxW, done);
-        // Chuông: im mặc định; reo MỘT lần cho mỗi khoá (chuong_id của máy chủ / "off|maxWake" khi mất máy chủ).
         String key = Sched.ringKey(online, ws == null ? null : ws.optString("chuong", null), ws == null ? null : ws.optString("chuong_id", null), now, minW, maxW, done);
-        if (Sched.ringNow(key, Store.pref(c, "ring_done"))) { Store.put(c, "ring_done", key); Ring.once(c, toneToday(c)); }
+        if (Sched.ringOn(key, Ring.on())) { Store.put(c, "ring_done", key); boolean m = bedMuted(c, ws); Ring.once(c, m ? android.net.Uri.EMPTY : toneToday(c), !m && rungToday(ws)); }
         if (done || scr == Sched.NONE) Ring.stop();
         if (scr == Sched.LOUD) full(c, "wake");
         else {
-            // Được dậy sớm: chỉ chiếm màn hình khi máy đang sáng (đã thức); màn tắt thì thông báo im, không bật màn lúc nửa đêm.
             if (scr == Sched.SILENT && c.getSystemService(PowerManager.class).isInteractive()) full(c, "wake");
             else if (scr == Sched.SILENT) quiet(c);
             else cancel(c, NID_WAKE);
@@ -157,15 +163,38 @@ final class Guard {
 
     static final String ALARMS = "/api/phone/wake/alarms";
 
-    /** Âm của báo thức áp hôm nay (giờ sớm nhất trong các báo thức bật + áp; luật ở AlarmRule). URI chỉ lưu ở máy: Store "am:<id>". */
+    static boolean bedMuted(Context c, JSONObject ws) {
+        JSONObject b = ws == null ? null : ws.optJSONObject("bao_thuc_hom_nay");
+        if (b == null && ws != null && ws.optJSONObject("window") != null) b = ws.optJSONObject("window").optJSONObject("bao_thuc");
+        if (b == null || !"gio_ngu".equals(b.optString("nguon"))) return false;
+        if (b.has("bao_thuc_bat")) return !b.optBoolean("bao_thuc_bat", true);
+        JSONObject a = parse(Store.cached(c, ALARMS));
+        JSONObject g = a == null ? null : a.optJSONObject("gio_ngu");
+        return g != null && !g.optBoolean("bao_thuc_bat", true);
+    }
+
+    static boolean rungToday(JSONObject ws) {
+        JSONObject b = ws == null ? null : ws.optJSONObject("bao_thuc_hom_nay");
+        if (b == null && ws != null && ws.optJSONObject("window") != null) b = ws.optJSONObject("window").optJSONObject("bao_thuc");
+        return b == null || b.optBoolean("rung", true);
+    }
+
     static android.net.Uri toneToday(Context c) {
         try {
-            // Máy chủ (đợt 5) nói báo thức áp hôm nay: bao_thuc_hom_nay {id, am} / window.bao_thuc.id -> dùng đúng âm đó.
+            WakeRule.Tone t = WakeRule.toneOf(Local.window(Db.of(c), Local.targetDay(System.currentTimeMillis())));
+            if (t != null) {
+                if (t.tat) return android.net.Uri.EMPTY;
+                String u = Store.pref(c, "am:" + t.id);
+                if (!u.isEmpty()) return android.net.Uri.parse(u);
+                return findTone(c, t.ten);
+            }
+        } catch (Exception e) { android.util.Log.w("UC2G", "am db " + e); }
+        try {
             JSONObject w = parse(Store.cached(c, WAKE));
             JSONObject bt = w == null ? null : w.optJSONObject("bao_thuc_hom_nay");
-            String sid = bt != null ? bt.optString("id", "") : "";
-            if (sid.isEmpty() && w != null && w.optJSONObject("window") != null && w.optJSONObject("window").optJSONObject("bao_thuc") != null)
-                sid = w.optJSONObject("window").optJSONObject("bao_thuc").optString("id", "");
+            JSONObject wb = w != null && w.optJSONObject("window") != null ? w.optJSONObject("window").optJSONObject("bao_thuc") : null;
+            if (bt == null) bt = wb;
+            String sid = bt == null ? "" : "gio_ngu".equals(bt.optString("nguon")) ? "gio_ngu" : bt.optString("id", "");
             if (!sid.isEmpty()) {
                 JSONObject am = bt == null ? null : bt.optJSONObject("am");
                 if (am != null && (!am.optBoolean("bat", true) || "tat".equals(am.optString("nguon")))) return android.net.Uri.EMPTY;
@@ -178,7 +207,7 @@ final class Guard {
             if (arr == null) return null;
             java.util.Calendar now = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Ho_Chi_Minh"));
             String date = String.format(java.util.Locale.US, "%04d-%02d-%02d", now.get(java.util.Calendar.YEAR), now.get(java.util.Calendar.MONTH) + 1, now.get(java.util.Calendar.DAY_OF_MONTH));
-            int dow = (now.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1;   // CN=1 -> 7, T2=2 -> 1
+            int dow = (now.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
             java.util.List<AlarmRule.Item> items = new java.util.ArrayList<>();
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i); if (o == null) continue;
@@ -197,7 +226,6 @@ final class Guard {
         } catch (Exception e) { android.util.Log.w("UC2G", "am " + e); return null; }
     }
 
-    /** Ngày có lịch ĐÃ XÁC MINH (tuan_xac_minh !== false) bắt đầu trước 07:00 — điều kiện "Khi có lịch hẹn trước 7h". */
     static boolean henSomToday(Context c, String date) {
         JSONObject cl = parse(Store.cached(c, "/api/phone/classes"));
         org.json.JSONArray b = cl == null ? null : cl.optJSONArray("buoi");
@@ -209,7 +237,6 @@ final class Guard {
         return false;
     }
 
-    /** Âm báo thức của máy theo TÊN (vd "Homecoming" của Samsung; app không đóng gói âm của hãng); không có -> null. */
     static android.net.Uri findTone(Context c, String name) {
         try {
             android.media.RingtoneManager rm = new android.media.RingtoneManager(c);
@@ -221,7 +248,6 @@ final class Guard {
         return null;
     }
 
-    /** punctual-state.plans là map theo "id|start" (punctual.mjs); nhận cả dạng mảng. */
     static org.json.JSONArray plans(JSONObject st) {
         org.json.JSONArray a = st.optJSONArray("plans");
         if (a != null) return a;
@@ -232,7 +258,6 @@ final class Guard {
         return a;
     }
 
-    /** Gửi một điểm; lỗi mạng / 5xx thì giữ hàng chờ (≤ 100 điểm) và lần sau gửi cả lô (đặc tả M10). */
     static void sendLocation(Context c, Location x) {
         try {
             org.json.JSONArray q = new org.json.JSONArray(Store.pref(c, "loc_queue").isEmpty() ? "[]" : Store.pref(c, "loc_queue"));
@@ -252,7 +277,6 @@ final class Guard {
         } catch (Exception e) { android.util.Log.w("UC2G", "loc " + e); }
     }
 
-    /** Thông báo im lặng, không full-screen: bấm vào mở màn gọi dậy để dậy sớm. */
     static void quiet(Context c) {
         channels(c);
         PendingIntent pi = fullPi(c, "wake");
@@ -266,7 +290,6 @@ final class Guard {
                 || c.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
     }
 
-    /** Một lần đo, chờ tối đa 30 s; GPS tắt thì dùng mạng (kém chính xác hơn). */
     @SuppressWarnings({"MissingPermission", "deprecation"})
     static Location fix(Context c) {
         LocationManager lm = c.getSystemService(LocationManager.class);
@@ -291,7 +314,6 @@ final class Guard {
         return got.get();
     }
 
-    /** Báo thức chính xác (setAlarmClock cho gọi dậy: vượt Doze, hiện biểu tượng báo thức). Không quyền chính xác -> gần đúng. */
     static void alarm(Context c, long at, int req, boolean clock) {
         if (at <= System.currentTimeMillis() || Store.prefL(c, "al" + req) == at) return;
         AlarmManager am = c.getSystemService(AlarmManager.class);
@@ -310,7 +332,6 @@ final class Guard {
         return PendingIntent.getActivity(c, mode.hashCode(), i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Màn toàn màn hình qua full-screen intent (Android 10+ cấm mở Activity từ nền); máy đang mở khoá thì chỉ hiện banner. */
     static void full(Context c, String mode) {
         boolean wake = mode.equals("wake");
         int nid = wake ? NID_WAKE : NID_TIME;
@@ -324,7 +345,7 @@ final class Guard {
                 .setFullScreenIntent(pi, true).setContentIntent(pi).setOngoing(true).build();
         c.getSystemService(NotificationManager.class).notify(nid, n);
         try { c.startActivity(new Intent(c, FullActivity.class).putExtra("mode", mode).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
-        catch (Exception e) { /* nền bị chặn: đã có full-screen intent */ }
+        catch (Exception e) {  }
     }
 
     static void cancel(Context c, int nid) { c.getSystemService(NotificationManager.class).cancel(nid); }

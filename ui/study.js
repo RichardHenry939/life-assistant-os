@@ -1,17 +1,12 @@
-// Nhóm "Học tập" (Học kỳ, Ngoại ngữ, ĐK tốt nghiệp, GDTC · Kỳ hè · Học lại), dựng theo lớp CSS bản cũ. Luật chung ở lõi study.
-// Học phần kỳ này đọc thật từ kho trường (data.js); GPA/CPA, tín tích luỹ, chương trình, chuẩn đầu ra: chưa có nguồn → "–" / Đang chờ dữ liệu.
-// Kho: localStorage (KEY; ?reset xoá), chỉ máy này; thay loadStore/saveStore khi vỏ có kho thật.
 import * as S from './lib/study/index.js';
 import * as D from './data.js';
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const f2 = (x) => x == null ? '–' : Number(x).toFixed(2);
 const fmtD = (x) => x ? x.slice(8, 10) + '/' + x.slice(5, 7) + '/' + x.slice(0, 4) : '';
-const HUST = 'gói nguồn trường (M5)';   // không ghi tên trường: tên lấy từ Cài đặt › Trường
+const HUST = 'gói nguồn trường (M5)';
 
 const C = (code, name, credits, category, status, extra = {}) => ({ code, name, credits, category, status, ...extra });
-// Khung trống: điền bằng dữ liệu thật ở fillFromSchool() (kho trường: tkb.sem, hoc_phan). Số chưa có nguồn (GPA, CPA, tín tích luỹ,
-// nợ tín, chuẩn đầu ra, kỳ trong chương trình) để null → giao diện hiện "–" / "Đang chờ dữ liệu", không bịa.
 const SAMPLE = {
   currentLabel: '–', period: 'Semester', current: 'cur',
   overall: { cpa: null, earned: null, debt: null },
@@ -21,11 +16,9 @@ const SAMPLE = {
   retake: { debt: null, items: [] },
   improve: { items: [], candidates: [] },
   certs: {
-    gradNeed: null,       // mức chuẩn đầu ra: chờ gói trường
-    // Chứng chỉ lưu dạng THÔ (mục, loại, band / kỹ năng, ngày); bậc, hạn, số ngày còn lại tính bằng lõi `study` mỗi lần vẽ.
+    gradNeed: null,
     items: [
     ],
-    // Danh mục + quy đổi MẪU (không phải bảng chính thức). TOEIC 4 kỹ năng: mỗi kỹ năng một thang, bậc = kỹ năng thấp nhất.
     catalog: [
       { lang: 'Tiếng Anh', name: 'IELTS Academic', months: 24, bands: [{ band: '5.0', lv: 3, cefr: 'B1' }, { band: '6.5', lv: 4, cefr: 'B2' }, { band: '7.5', lv: 5, cefr: 'C1' }] },
       { lang: 'Tiếng Anh', name: 'TOEFL iBT', months: 24, bands: [{ band: '46', lv: 3, cefr: 'B1' }, { band: '72', lv: 4, cefr: 'B2' }, { band: '95', lv: 5, cefr: 'C1' }] },
@@ -39,9 +32,8 @@ const SAMPLE = {
 };
 
 const nn = (x) => (x == null ? '–' : x);
-// Chương trình học: /api/db/mon-hoc (Notion đã nhập + sửa tay, máy chủ kiểm). Kỳ S1…S8 → nhãn năm học tính từ kỳ đang học (tkb.sem).
 const ST_VI = { Taking: 'Đang học', Completed: 'Đã học', Planned: 'Chưa học' };
-let PROG = null, GRAD_DB = null, SUMMER_SRV = {};   // danh sách môn từ API; null = chưa có API / lỗi
+let PROG = null, GRAD_DB = null, SUMMER_SRV = {};
 function semLabelOf(k, curSem, curLabel) {
   const n = Number(String(k).slice(1)), c = Number(String(curSem).slice(1));
   const m = String(curLabel).match(/^(\d{4})\.(\d)$/);
@@ -62,7 +54,6 @@ function buildFromProg(mon, curLabelHint) {
       courses: cs.map((x) => C(x.code || '–', x.name, x.credits ?? 0, x.category || '', x.status || 'Planned',
         { id: x.notion_id, gpa4: x.current_gpa_4 ?? null, result: x.result || null, notes: [x.retake ? 'học lại' : '', x.hoc_cai_thien ? 'học cải thiện' : '', x.nguon === 'tay' ? 'bạn thêm' : x.nguon === 'notion+tay' ? 'đã sửa tay' : ''].filter(Boolean).join(' · ') })) };
   });
-  // Kỳ hè sau S2 / S4 / S6 (như bản cũ); giữ lựa chọn bạn đã lưu theo k.
   const saved = Object.fromEntries((SAMPLE.summer || []).map((x) => [x.k, x]));
   SAMPLE.summer = [2, 4, 6].filter((k) => sems.includes('S' + k)).map((k) => {
     const after = semLabelOf('S' + k, cur, label), y = Number(String(after).slice(0, 4)) + 1;
@@ -82,7 +73,6 @@ async function fillFromDb() {
     const su = await fetch('/api/study/summer', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null);
     if (su?.max_tin) SUMMER_MAX_CR = su.max_tin;
     SUMMER_SRV = Object.fromEntries((su?.items ?? []).map((x) => [x.k, x]));
-    // Chứng chỉ + hồ sơ xét tốt nghiệp đã nhập từ Notion (chỉ đọc ở đây; id "db-…" không ghi vào kho trình duyệt).
     const [cc, tn] = await Promise.all(['chung_chi_cua_toi', 'xet_tot_nghiep'].map((b) => fetch('/api/db/' + b + '?limit=100', { cache: 'no-store' }).then((r) => r.ok ? r.json() : null).catch(() => null)));
     const dbCerts = (cc?.hang ?? []).filter((x) => x.chung_chi).map((x) => ({ id: 'db-' + x.notion_id, muc: x.muc || 'Đã có', cert: x.chung_chi, band: x.band || '',
       issued: x.date_ngay_cap_start || '', expiry: x.quen_ngay_cap ? x.date_ngay_het_han_start || '' : '', forgot: !!x.quen_ngay_cap, nguon: 'Notion', dat: x.dat_chuan_dau_ra ?? null, mien: x.mien_hoc_phan || '' }));
@@ -109,21 +99,19 @@ async function fillFromSchool() {
   return true;
 }
 
-/* ---------- kho cục bộ (dữ liệu MẪU người dùng đã sửa) ---------- */
-const KEY = 'uc-mau-hoctap-v1';   // tên khoá giữ nguyên để không mất chứng chỉ bạn đã nhập
-const TODAY = /[?&]frozen\b/.test(location.search) ? '2026-11-15'   // ?frozen: cùng ngày đứng của ảnh Ví
-  : new Date(new Date().getTime() + 7 * 3600e3).toISOString().slice(0, 10);   // ngày theo GMT+7
+const KEY = 'uc-mau-hoctap-v1';
+const TODAY = /[?&]frozen\b/.test(location.search) ? '2026-11-15'
+  : new Date(new Date().getTime() + 7 * 3600e3).toISOString().slice(0, 10);
 function loadStore() {
   try {
     if (/[?&]reset\b/.test(location.search)) localStorage.removeItem(KEY);
     const j = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (!j || j.v !== 1) return;
-    // Bỏ mục còn sót từ bộ mẫu cũ (mã MAU…, môn thể chất ghi "môn mẫu", chứng chỉ mẫu c1/c2).
     const real = (x) => !/MAU\d|mẫu/i.test(JSON.stringify(x));
     SAMPLE.certs.items = (j.certs ?? []).filter((c) => c.id !== 'c1' && c.id !== 'c2');
     SAMPLE.electives.items = (j.pe ?? []).filter(real); SAMPLE.summer = (j.summer ?? []).filter(real);
     SAMPLE.retake.items = (j.retake ?? []).filter(real); SAMPLE.improve = { items: (j.improve?.items ?? []).filter(real), candidates: [] };
-  } catch (e) { /* không có / hỏng kho → để trống */ }
+  } catch (e) {  }
 }
 function saveStore() {
   try {
@@ -134,17 +122,14 @@ function saveStore() {
 }
 const saved = () => saveStore() ? 'Đã ghi (kho trình duyệt trên máy này).' : 'Đã đổi trong trang, nhưng trình duyệt không cho ghi kho — tải lại sẽ mất.';
 loadStore();
-// Hộp Xác nhận như askHtml bản cũ; "Ghi vào Notion?" → "Ghi vào kho trên máy?" (không còn Notion).
 const askHtml = (lines, title = 'Ghi vào kho trên máy?') => '<div class="sask" role="alertdialog"><b>' + title + '</b><ul>' + lines.map((l) => '<li>' + l + '</li>').join('') + '</ul>' +
   '<div class="row"><button class="primary" data-a="ok">Xác nhận</button> <button class="ghost" data-a="no">Hủy</button></div><div class="smsg"></div></div>';
 const semOrder = () => SAMPLE.semesters.map((x) => x.sem).sort();
 const semLabel = (k) => (SAMPLE.semesters.find((x) => x.sem === k) || {}).label || k;
 const futureSems = () => SAMPLE.semesters.filter((x) => x.status !== 'Đã học').sort((a, b) => a.sem.localeCompare(b.sem));
 
-/* ---------- Học kỳ ---------- */
 let semSel = null;
 function renderSchoolBar() {
-  // Bản cũ: thanh "🏫 Dữ liệu trường" đồng bộ qldt + iCTSV. Khác có chủ đích: thuộc gói trường → chỗ trống.
   const at = schoolAt ? new Date(schoolAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
   $('#school-bar').innerHTML = '<div class="schoolbar"><div class="row1"><b>🏫 Dữ liệu trường</b> <span>' + (schoolOk ? 'Đọc lúc ' + esc(at) : D.WAIT) + '</span>' +
     '<span class="sub">' + (schoolOk ? 'Học phần kỳ này từ qldt; điểm, chuyên cần, chương trình đào tạo: chưa có nguồn.' : 'Chưa đọc được kho trường.') + '</span></div></div>';
@@ -164,7 +149,7 @@ function renderSem() {
     '<div class="stat"><strong>' + P.electives.passed + '/' + P.electives.need + '</strong><span>GDTC tự chọn đã đạt</span><em>xem mục “GDTC tự chọn” cạnh bảng điểm</em></div></div>';
   const stCls = { 'Đang học': 'dang', 'Đã học': 'da', 'Chưa học': 'chua' };
   const order = sems.map((x) => x.sem).sort();
-  const summerAfter = { S2: 2, S4: 4, S6: 6 };   // thẻ kỳ hè chèn sau S2/S4/S6 như bản cũ (lưới .semcards 11 cột)
+  const summerAfter = { S2: 2, S4: 4, S6: 6 };
   html += '<div class="semcards" role="group" aria-label="Chọn học kỳ">' + order.map((k) => sems.find((x) => x.sem === k)).map((x) =>
     '<button class="semcard" data-s="' + x.sem + '" aria-pressed="' + (x.sem === cur.sem && !suSel) + '">' +
     '<span class="lbl">' + x.label + '</span><span class="st ' + stCls[x.status] + '">' + x.status + '</span>' +
@@ -197,7 +182,6 @@ function renderSem() {
   for (const c of cur.courses) (groups[c.category || 'Khác'] = groups[c.category || 'Khác'] || []).push(c);
   const statusVi = { Taking: 'Đang học', Planned: 'Chưa học', Completed: 'Hoàn thành' };
   const rank = { Taking: 0, Completed: 1, Planned: 2 };
-  // GDTC là mục con ngay trên bảng điểm (chip "Bảng điểm kỳ | GDTC tự chọn x/4"), bỏ khỏi thanh bên.
   const elv = P.electives;
   html += '<div class="sidetabs semsub" role="tablist" aria-label="Bảng điểm" style="max-width:420px;margin:0 0 12px">' +
     '<button role="tab" data-ss="grades" aria-selected="' + (semSub !== 'pe') + '" aria-controls="sem-grades">Bảng điểm kỳ</button>' +
@@ -220,7 +204,6 @@ function renderSem() {
         html += '<tr class="crow" data-code="' + esc(c.code) + '" tabindex="0" title="Bấm để xem lớp thành phần và điểm"><td><b>' + esc(c.code) + '</b> · ' + esc(c.name) + ' <small class="caret">▸</small>' + note + '</td><td class="n">' + c.credits + '</td>' +
           '<td><span class="pill ' + esc(c.status) + '">' + (statusVi[c.status] || esc(c.status)) + '</span></td>' +
           '<td>' + (gs || '<small>chưa có</small>') + res + '</td><td class="n">' + av + '</td></tr>' +
-          // Khác có chủ đích: chi tiết môn bản cũ ghép Teams + qldt + MOOC (nguồn trường) → chỗ trống gói trường.
           '<tr class="cdet" data-for="' + esc(c.code) + '" hidden><td colspan="5"><div class="cdbox"><p class="note">Lớp thành phần, điểm thành phần và cách tính: chỗ trống cho ' + HUST + '.</p></div></td></tr>';
       }
     }
@@ -230,7 +213,6 @@ function renderSem() {
   body.innerHTML = html; wireSem(body); wireProg(body); renderPE();
 }
 
-// ---------- Sửa chương trình học kiểu bảng (mỗi ô một lần ghi; máy chủ kiểm kiểu / giá trị hợp lệ, có nhật ký + Hoàn tác) ----------
 let progMsg = '', progAdd = false;
 const optsOf = (field) => [...new Set((PROG || []).map((x) => x[field]).filter((v) => v != null && v !== ''))].sort();
 function progHTML(cur) {
@@ -270,7 +252,7 @@ function wireProg(body) {
     const f = el.dataset.f, raw = el.value.trim();
     const v = raw === '' ? null : f === 'credits' ? Number(raw) : f === 'code' ? raw.toUpperCase() : raw;
     const row = PROG.find((x) => x.notion_id === el.dataset.id);
-    if (row && (row[f] ?? null) === v) return;   // không đổi thì không ghi (tránh dòng nhật ký rỗng)
+    if (row && (row[f] ?? null) === v) return;
     try { await progCall('PATCH', '/api/db/mon-hoc/' + encodeURIComponent(el.dataset.id), { [f]: v }); await progReload('Đã lưu.'); }
     catch (e) { say('Không lưu: ' + e.message + '. Ô giữ giá trị cũ khi tải lại.'); }
   }));
@@ -286,12 +268,11 @@ function wireProg(body) {
     try { await progCall('POST', '/api/db/mon-hoc', b); progAdd = false; await progReload('Đã thêm môn.'); } catch (e) { say('Không thêm: ' + e.message); }
   };
 }
-// Mục con của bảng điểm: 'grades' | 'pe' (nhớ trong trình duyệt; không có localStorage thì về 'grades').
 let semSub = 'grades';
-try { semSub = localStorage.getItem('uc-sem-sub') === 'pe' ? 'pe' : 'grades'; } catch (e) { /* trình duyệt chặn: dùng mặc định */ }
+try { semSub = localStorage.getItem('uc-sem-sub') === 'pe' ? 'pe' : 'grades'; } catch (e) {  }
 function semSubShow(t) {
   semSub = t === 'pe' ? 'pe' : 'grades';
-  try { localStorage.setItem('uc-sem-sub', semSub); } catch (e) { /* bỏ qua */ }
+  try { localStorage.setItem('uc-sem-sub', semSub); } catch (e) {  }
   document.querySelectorAll('.semsub [data-ss]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ss === semSub)));
   const a = $('#sem-pe'), g = $('#sem-grades'); if (a) a.hidden = semSub !== 'pe'; if (g) g.hidden = semSub === 'pe';
 }
@@ -304,9 +285,7 @@ function wireSem(body) {
   });
 }
 
-/* ---------- Ngoại ngữ ---------- */
 const catOf = (name) => SAMPLE.certs.catalog.find((c) => c.name === name);
-// Chứng chỉ thô → thẻ hiển thị: bậc (lõi certLevel), hạn (certExpiry), mục + số ngày còn (certStatus).
 function certView(x) {
   const c = catOf(x.cert) || { lang: '', months: 0, bands: [] };
   const lv = S.certLevel(c, x.band || '', x.parts || {});
@@ -316,7 +295,6 @@ function certView(x) {
   const english = c.lang === 'Tiếng Anh';
   return { ...x, lang: c.lang, muc: st.muc, daysLeft: st.daysLeft, expiry: ex.expiry, noExpiry: ex.noExpiry, lv,
     lvLabel: lv != null ? 'Bậc ' + lv : '', cefr: b ? b.cefr : '', english,
-    // Mức chuẩn đầu ra chưa có nguồn: chỉ tin cờ "đạt chuẩn" của hồ sơ Notion; không có thì không kết luận (grad = null).
     grad: SAMPLE.certs.gradNeed != null ? english && lv != null && lv >= SAMPLE.certs.gradNeed : x.dat != null ? !!x.dat : null };
 }
 function certCard(x) {
@@ -364,15 +342,11 @@ function renderLang() {
     '<div class="grid" style="margin-top:10px"><button class="primary" id="cf-save">' + (cfEdit ? 'Lưu thay đổi' : 'Thêm chứng chỉ') + '</button>' + (cfEdit ? '<button class="ghost" id="cf-cancel">Huỷ</button>' : '') + '</div>' +
     '<div class="msg" id="cf-msg" aria-live="polite"' + (cfNote ? ' style="color:var(--ink-3)"' : '') + '>' + esc(cfNote) + '</div></div>';
   cfNote = '';
-  // Khác có chủ đích: bảng miễn học phần + danh mục chứng chỉ trường công nhận là quy định riêng của trường.
   html += '<h2 style="font-size:17px;margin:0 0 8px">Miễn học phần tiếng Anh cơ bản</h2><p class="note" style="padding:0 0 14px">Bảng học phần được miễn theo bậc: chỗ trống cho ' + HUST + '.</p>';
   html += '<h2 style="font-size:17px;margin:0 0 8px">Danh mục chứng chỉ trường công nhận</h2><p class="note" style="padding:0 0 14px">Danh mục và bảng quy đổi chính thức: chỗ trống cho ' + HUST + '. Ô chọn phía trên dùng bảng quy đổi CEFR tham khảo, không phải bảng chính thức của trường.</p>';
   body.innerHTML = html;
   cfWire();
 }
-// Theo cfWire bản cũ: band hoặc 4 ô kỹ năng, "Quên ngày cấp" đổi sang ô ngày hết hạn, xem trước quy đổi, Sửa / Xoá / Đã đạt.
-// Khác bản cũ: Thêm / Lưu ghi thẳng kho như bản cũ ghi thẳng Notion (không có bước Xác nhận, giống bản cũ); Xoá dùng hộp
-// Xác nhận trong thẻ thay cho window.confirm (để chạy được cả trong trình duyệt không giao diện).
 function cfWire() {
   const cat = SAMPLE.certs.catalog, ed = cfEdit && SAMPLE.certs.items.find((x) => x.id === cfEdit.id);
   const langSel = $('#cf-lang'), certSel = $('#cf-cert');
@@ -452,7 +426,6 @@ function cfWire() {
   }
 }
 
-/* ---------- ĐK tốt nghiệp ---------- */
 function renderGrad() {
   const g = SAMPLE.graduation, body = $('#grad-body');
   if (g.earned == null || g.min == null) {
@@ -475,7 +448,6 @@ function renderGrad() {
     '<section class="gsec"><h2>CPA</h2><div class="big" style="font-size:28px;font-weight:700">' + f2(g.cpa) + ' <small style="font-size:15px;color:var(--ink-3)">/ 4.0</small></div></section>';
 }
 
-/* ---------- GDTC (mục con bảng điểm) · thanh bên Kỳ hè · Học lại ---------- */
 const suVi = { 'Study Summer': 'Học hè', Relax: 'Nghỉ', Internship: 'Thực tập' };
 let peOpen = null;
 function renderPE() {
@@ -496,7 +468,7 @@ function renderPE() {
   }).join('') + '</div>' + (groups[gname].some((i) => i.code === peOpen) ? pePicker(el.items.find((i) => i.code === peOpen)) : '') + '</div>';
   if (!el.items.length) html += D.waitHTML('Danh sách môn thể chất tự chọn chính thức chưa có nguồn (' + HUST + ').');
   const body = $('#pe-body');
-  if (!body) return;   // đang xem kỳ hè: bảng điểm (và mục GDTC) không vẽ
+  if (!body) return;
   body.innerHTML = html;
   body.querySelectorAll('.pe').forEach((b) => b.onclick = () => {
     const it = el.items.find((i) => i.code === b.dataset.code);
@@ -509,8 +481,6 @@ function renderPE() {
     const rm = pk.querySelector('[data-act="rm"]'); if (rm) rm.onclick = () => peSave(peOpen, '', pk);
   }
 }
-// Như pePicker bản cũ: chọn kỳ + Chọn môn / Đổi kỳ / Bỏ chọn, ghi thẳng (bản cũ cũng không có bước Xác nhận ở đây).
-// Danh sách kỳ: các kỳ chưa học / đang học đã biết (bản cũ lấy từ chương trình đào tạo — gói HUST).
 function pePicker(it) {
   const opts = futureSems().map((x) => '<option value="' + x.sem + '"' + ((it.sem || '') === x.sem ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('');
   return '<div class="pepick"><b>' + esc(it.code + ' ' + it.name) + '</b><br><small>' + esc(it.why) + '</small><div class="row">' +
@@ -519,12 +489,12 @@ function pePicker(it) {
 }
 function peSave(code, sem, pk) {
   const [ok, why, items] = S.peChoose(SAMPLE.electives.items, code, sem, semOrder());
-  if (!ok) { pk.querySelector('.msg').textContent = why.replace(/\((\w+)\)/g, (m, k) => '(' + semLabel(k) + ')'); return; }   // mã kỳ → nhãn kỳ
+  if (!ok) { pk.querySelector('.msg').textContent = why.replace(/\((\w+)\)/g, (m, k) => '(' + semLabel(k) + ')'); return; }
   SAMPLE.electives.items = items; peOpen = null; saveStore(); renderPE();
 }
 
 let suOpen = null, suDraft = null, rtOpen = null, rtDraft = null, sideAsk = null;
-let SUMMER_MAX_CR = 8;   // ghi đè bằng max_tin của GET /api/study/summer
+let SUMMER_MAX_CR = 8;
 function suForm(d) {
   let h = '<div class="sform"><div class="choices">' + Object.keys(suVi).map((c) => '<button class="ghost" data-ch="' + c + '" aria-pressed="' + (d.choice === c) + '">' + suVi[c] + '</button>').join('') + '</div>';
   if (d.choice === 'Internship') h += '<label>Công ty<input data-f="company" value="' + esc(d.company) + '"></label><label>Vị trí<input data-f="position" value="' + esc(d.position) + '"></label>' +
@@ -572,15 +542,13 @@ function renderSummer() {
     const d = suDraft, keep = d.choice === 'Internship' ? ['company', 'position', 'hours'] : d.choice === 'Study Summer' ? ['credits', 'courses'] : [];
     const i = L.findIndex((x) => x.k === suOpen), rec = { k: s.k, label: s.label, after: s.after, choice: d.choice, notes: d.notes || '' };
     for (const k of keep) rec[k] = d[k] || '';
-    // Ghi ở máy chủ (POST /api/study/summer, confirm: true sau hộp Xác nhận); máy chủ kiểm luật summerCheck.
     fetch('/api/study/summer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...rec, credits: rec.credits ? Number(rec.credits) : undefined, confirm: true }) })
       .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.status); L[i] = { ...rec, ...(j.item || {}) }; suOpen = null; sideAsk = null; saveStore(); renderSummer(); })
       .catch((e) => { const m = f.querySelector('.smsg'); if (m) m.textContent = 'Chưa lưu được: ' + e.message; });
     return;
-    if (/^H\d$/.test(semSel || '')) renderSem();   // thẻ kỳ hè ở tab Học kỳ hiện "Bạn đã chọn"
+    if (/^H\d$/.test(semSel || '')) renderSem();
   };
 }
-// Học lại / cải thiện: kỳ chọn được = kỳ chưa học + kỳ hè chưa qua (không xếp vào kỳ đang học) (bản cũ lấy từ server; luật mở lớp = gói HUST).
 const rtOptions = () => futureSems().filter((x) => x.status === 'Chưa học').map((x) => ({ sem: x.sem, label: x.label }))
   .concat(SAMPLE.summer.filter((s) => !s.past).map((s) => ({ sem: 'H' + s.k, label: s.label })));
 const optLabel = (sem) => (rtOptions().find((o) => o.sem === sem) || {}).label || sem;
@@ -621,9 +589,7 @@ function renderRetake() {
   if (q('ok')) q('ok').onclick = () => { i.state = 'planned'; i.sem = rtDraft; rtOpen = null; sideAsk = null; saveStore(); renderRetake(); };
   renderImprove();
 }
-/* học cải thiện (như renderImprove bản cũ) */
 let imOpen = null, imDraft = null, imCancel = false;
-// Thang chữ A–F của điểm hệ 4: dùng như bản cũ để hiển thị; thang chính thức = gói HUST (M5).
 const g4L = (x) => x == null ? '–' : (+x).toFixed(1) + ' (' + ({ 4: 'A', 3.5: 'B+', 3: 'B', 2.5: 'C+', 2: 'C', 1.5: 'D+', 1: 'D', 0: 'F' }[+x] || '') + ')';
 function renderImprove() {
   const body = $('#im-body'), I = SAMPLE.improve;
@@ -673,7 +639,7 @@ function renderImprove() {
   };
 }
 function sideShow(t) {
-  if (t === 'pe') t = 'su';   // GDTC đã rời thanh bên
+  if (t === 'pe') t = 'su';
   document.querySelectorAll('.sidetabs [data-st]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.st === t)));
   ['su', 'rt'].forEach((x) => { $('#sp-' + x).hidden = x !== t; });
 }
@@ -681,11 +647,8 @@ function peToggle(open) {
   const app = $('.app'), on = open ?? !app.classList.contains('r-open');
   app.classList.toggle('r-open', on);
 }
-// Gỡ mục GDTC khỏi thanh bên (khung #side-pe giữ cho Kỳ hè · Học lại); đi tắt bằng JS để không sửa khối HTML chung —
-// khi dọn index.html thì xoá hẳn #sp-pe + nút sidetab "GDTC" và bỏ đoạn này.
 $('#sp-pe')?.remove();
 document.querySelector('.sidetabs [data-st="pe"]')?.remove();
-// Nút "GDTC" trong thả xuống Học tập: mở tab Học kỳ ở mục con GDTC (như UC cũ), không mở thanh bên.
 function goPE() {
   peToggle(false);
   document.getElementById('t-sem')?.click();

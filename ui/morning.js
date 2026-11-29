@@ -1,5 +1,3 @@
-// Thẻ "Buổi sáng" trong Ví thời gian: tự đánh dấu từng việc, sửa danh sách tại chỗ. Đọc / ghi /api/morning (chỉ 127.0.0.1).
-// Chèn bằng JS sau thẻ đi bộ để index.html chỉ thêm một thẻ script.
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -37,16 +35,16 @@ function paint() {
 }
 
 card.addEventListener('click', async (e) => {
-  const t = /** @type {HTMLElement} */ (e.target);
+  const t =  (e.target);
   if (t.closest('[data-edit]')) { editing = !editing; paint(); return; }
   if (t.closest('[data-save]')) {
-    const items = /** @type {HTMLTextAreaElement} */ (card.querySelector('textarea')).value.split('\n');
+    const items =  (card.querySelector('textarea')).value.split('\n');
     try { data = await call('/api/morning/muc', { items }); editing = false; paint(); msg('Đã lưu danh sách.'); }
     catch (err) { msg('Chưa lưu được: ' + err.message); }
   }
 });
 card.addEventListener('change', async (e) => {
-  const t = /** @type {HTMLInputElement} */ (e.target);
+  const t =  (e.target);
   if (!t.dataset?.id) return;
   try { data = await call('/api/morning', { id: t.dataset.id, xong: t.checked }); paint(); }
   catch (err) { t.checked = !t.checked; msg('Chưa ghi được: ' + err.message); }
@@ -57,5 +55,4 @@ async function load() {
   catch (err) { card.innerHTML = `<h2>Buổi sáng</h2><p class="msg">Chưa đọc được (${esc(err.message)}). Máy chủ LifeAOS cần khởi động lại để có mục này.</p>`; }
 }
 paint(); load();
-// Qua nửa đêm khi tab còn mở: đọc lại khi quay về Ví để sang ngày mới.
-document.addEventListener('uc-show', (e) => { if (/** @type {CustomEvent} */ (e).detail === 'wallet' && !editing) load(); });
+document.addEventListener('uc-show', (e) => { if ( (e).detail === 'wallet' && !editing) load(); });

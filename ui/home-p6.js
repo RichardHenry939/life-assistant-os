@@ -1,5 +1,3 @@
-// Trang chủ: khối "Đúng giờ · Dậy" (P6) + ô hỏi nhanh AI ngay dưới. Khung dậy: GET /api/phone/wake; hẹn có địa điểm: /api/events (+ giờ đi /api/phone/punctual);
-// ô Ngủ sớm do ngu-som.js vẽ vào #home-ngusom. Chỉ đọc; thiếu dữ liệu thì "Đang chờ dữ liệu".
 import * as D from './data.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,7 +11,8 @@ const sec = document.createElement('section');
 sec.className = 'h-sec h-p6'; sec.setAttribute('aria-labelledby', 'hp6-t');
 sec.innerHTML = '<h2 id="hp6-t" class="hp6-h">Đúng giờ và dậy</h2><div class="hp6-grid"><article class="hp6-card" id="hp6-wake"></article>' +
   '<article class="hp6-card" id="hp6-hen"></article><article class="hp6-card ngusom" id="home-ngusom" aria-label="Ngủ sớm"></article></div>';
-document.querySelector('#p-home .h-body')?.prepend(sec);
+const timeSec = document.getElementById('home-time');
+if (timeSec) timeSec.after(sec); else document.querySelector('#p-home .h-body')?.prepend(sec);
 
 const get = async (u) => { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 
@@ -35,7 +34,6 @@ async function hen() {
   const [ev, pu] = await Promise.all([D.events(iso(now), iso(to)), get('/api/phone/punctual')]);
   if (!ev) { el.innerHTML = '<h3>Hẹn có địa điểm</h3>' + D.waitHTML('Chưa đọc được lịch (/api/events).'); return; }
   const plans = Object.values(pu?.plans ?? {});
-  // Buổi chưa xác minh tuần (dựng theo thứ) không phải hẹn chắc chắn: không đưa vào khối đúng giờ.
   const xs = ev.items.filter((e) => e.place?.name && !e.cancelled && e.tuan_xac_minh !== false && Date.parse(e.start) > now.getTime()).slice(0, 4);
   const li = (e) => {
     const p = plans.find((x) => x.id === e.id && x.start === e.start);
@@ -61,13 +59,12 @@ document.head.appendChild(css);
 wake(); hen();
 setInterval(() => { wake(); hen(); }, 5 * 60000);
 
-// ---- Trò chuyện nhanh với AI (dưới khối lịch): POST /api/ai/nhanh {text} → ghế AI đầu tiên gọi được; chi tiết thì mở tab Trợ lý ----
 const ai = document.createElement('section');
 ai.className = 'h-sec h-ai'; ai.setAttribute('aria-labelledby', 'hai-t');
 ai.innerHTML = '<div class="hai-top"><h2 id="hai-t" class="hp6-h">Hỏi nhanh AI</h2><button class="btn ghost" type="button" id="hai-open">Mở Trợ lý</button></div>' +
   '<form class="hai-form" id="hai-form"><input id="hai-q" maxlength="500" autocomplete="off" placeholder="Hỏi một câu ngắn, vd: tối nay nên ôn gì trước?" aria-label="Câu hỏi cho AI">' +
   '<button class="primary" type="submit" id="hai-go">Hỏi</button></form><div class="hai-out" id="hai-out" aria-live="polite"></div>';
-sec.after(ai);
+sec.before(ai);
 $('hai-open').onclick = (e) => { e.stopPropagation(); document.getElementById('t-chat')?.click(); };
 $('hai-form').onsubmit = async (e) => {
   e.preventDefault();
@@ -77,7 +74,7 @@ $('hai-form').onsubmit = async (e) => {
     const r = await fetch('/api/ai/nhanh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: q }) });
     const j = await r.json().catch(() => ({}));
     if (r.status === 404) out.innerHTML = D.waitHTML('Máy chủ LifeAOS chưa có đường hỏi nhanh (/api/ai/nhanh). Dùng tab Trợ lý.', 'Đang chờ máy chủ');
-    else if (!r.ok || !j.ok) out.innerHTML = D.waitHTML(j.reason || j.error || 'Mã ' + r.status, 'Chưa hỏi được');
+    else if (!r.ok || !j.ok) out.innerHTML = D.waitHTML((j.reason || j.error || 'Mã ' + r.status) + (j.chi_tiet?.length ? ' ' + j.chi_tiet.join(' · ') : ''), 'Chưa hỏi được');
     else out.innerHTML = `<div class="hai-ans"><p>${esc(j.text).replace(/\n/g, '<br>')}</p><small>${esc(j.name || j.from || '')}${j.ms ? ' · ' + (j.ms / 1000).toFixed(1).replace('.', ',') + ' giây' : ''}</small></div>`;
   } catch { out.innerHTML = D.waitHTML('Không gọi được máy chủ LifeAOS.', 'Đang chờ máy chủ'); }
   $('hai-go').disabled = false;

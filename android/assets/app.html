@@ -9,10 +9,7 @@
 </head>
 <body>
 <div class="app on-home">
-  <!-- (v1.00.45 tiếp) menu ngang trên cùng thay thanh dọc: 6 tab lớn, mỗi tab lớn có hộp tab con. Id và aria-controls của mọi button.tab giữ nguyên để JS chuyển tab cũ vẫn chạy. -->
   <nav class="topnav" id="topnav" aria-label="Điều hướng">
-    <!-- (01/11, chủ yêu cầu theo ảnh trang chủ CTSV) hàng trên: logo trường + "LifeAOS / Đại học Bách khoa Hà Nội" | "Chào bạn" + logo UC; hàng dưới: menu.
-         Logo trường đọc từ ui/assets/school-logo.png (chỉ có ở bản local); thiếu file thì ảnh tự ẩn. -->
     <div class="tn-bar">
       <button class="brand-home" id="go-home" title="Trang chủ"><img class="tn-logo" id="tn-logo" alt="" hidden><span class="tn-name"><b>LifeAOS</b><span class="tn-sub" id="tn-school"></span></span></button>
       <div class="tn-hello"><span class="brand-mark" aria-hidden="true">L</span><span>Chào bạn</span></div>
@@ -21,7 +18,7 @@
     </div>
     <button class="tab" role="tab" id="t-home" aria-selected="false" aria-controls="p-home" hidden>Trang chủ</button>
     <ul class="gnav" id="gnav">
-      <li class="grp" data-g="cal"><button class="gbtn" aria-expanded="false" aria-controls="dd-cal" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>Thời khoá biểu</span><span class="gcount" hidden></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div class="dd" id="dd-cal" role="tablist" aria-orientation="vertical" aria-label="Thời khoá biểu" hidden><button class="tab" role="tab" id="t-cal" aria-selected="false" aria-controls="p-cal"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span class="tl">Thời khoá biểu toàn kỳ</span></button><button class="tab" role="tab" id="t-alarm" aria-selected="false" aria-controls="p-alarm"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4L2.5 6.5M19 4l2.5 2.5"/></svg><span class="tl">Discipline Alarm</span></button></div></li>   <!-- (01/11, chủ yêu cầu) mục riêng, đứng đầu, không có tab con -->
+      <li class="grp" data-g="cal"><button class="gbtn" aria-expanded="false" aria-controls="dd-cal" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span>Thời khoá biểu</span><span class="gcount" hidden></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button><div class="dd" id="dd-cal" role="tablist" aria-orientation="vertical" aria-label="Thời khoá biểu" hidden><button class="tab" role="tab" id="t-cal" aria-selected="false" aria-controls="p-cal"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3"/></svg><span class="tl">Thời khoá biểu toàn kỳ</span></button><button class="tab" role="tab" id="t-alarm" aria-selected="false" aria-controls="p-alarm"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 4L2.5 6.5M19 4l2.5 2.5"/></svg><span class="tl">Discipline Alarm</span></button></div></li>
       <li class="grp" data-g="wallet">
         <button class="gbtn" aria-expanded="false" aria-controls="dd-wallet" aria-haspopup="true"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18v3"/><path d="M4 7.5V18a1.5 1.5 0 0 0 1.5 1.5H20V8H6.5A2.5 2.5 0 0 1 4 7.5z"/><circle cx="16" cy="13.8" r="1.3"/></svg><span>Ví thời gian</span><span class="gcount" hidden></span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
         <div class="dd" id="dd-wallet" role="tablist" aria-orientation="vertical" aria-label="Ví thời gian" hidden>
@@ -112,10 +109,8 @@
       </div></div>
     </section>
 
-    <!-- (v1.00.45 tiếp) trang chủ theo bố cục trang chủ ctsv.hust.edu.vn (chỉ lấy bố cục, giữ màu tím UC): hero → Chào mừng → Sự kiện → Công việc → Dịch vụ sinh viên → Học bổng | Tiến độ → footer -->
     <section class="panel" id="p-home" role="tabpanel" aria-labelledby="t-home">
       <header class="h-hero" id="home-hero">
-        <!-- (v1.00.60) màn hẹp (điện thoại) dùng ảnh dọc: tảng đá trước C1, Wikimedia Commons CC0 (File:Hanoi University of Science and Technology - DSC04501.JPG) -->
         <img class="h-hero-img" id="hero-img" alt="" hidden>
         <label class="h-hero-btn"><input type="file" id="hero-file" accept="image/jpeg,image/png,image/webp" hidden>Đổi ảnh nền</label>
         <p class="h-hero-msg" id="hero-msg" role="status" aria-live="polite"></p>
@@ -132,7 +127,6 @@
           </div>
         </section>
 
-        <!-- (01/11 tối, chủ) Lịch và thời gian: tờ lịch hôm nay | đồng hồ 24 giờ, dưới là lịch và hạn trong ngày -->
         <section class="h-sec" id="home-time" aria-labelledby="ht-t">
           <h2 class="h-title" id="ht-t">Lịch và thời gian</h2>
           <div class="ht-top">
@@ -140,7 +134,7 @@
             <div class="clk24" data-clk24></div>
           </div>
           <div class="ht-lists" id="ht-lists"><p class="skeleton">Đang đọc…</p></div>
-          <div class="campus" data-campus></div>   <!-- (v1.00.60) bản đồ trường: hôm nay học gì ở đâu -->
+          <div class="campus" data-campus></div>
         </section>
 
         <section class="h-sec" id="home-ai" aria-labelledby="hai-t"><h2 class="h-title" id="hai-t">Trò chuyện nhanh với AI</h2><div class="h-pcard"><div class="msgs" id="hai-log"></div><form class="box" id="hai-form"><textarea id="hai-in" rows="1" placeholder="Hỏi nhanh: hôm nay có hạn gì?" aria-label="Tin nhắn"></textarea><button class="icon-btn send" id="hai-send" type="submit" aria-label="Gửi" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button></form><div class="h-more"><button class="ghost" data-go="chat">Mở Trợ lý đầy đủ</button></div></div></section>
@@ -200,9 +194,8 @@
         <h1>Ví thời gian</h1>
         <p class="lead">Việc hôm nay, hạn môn học và lịch ôn tập, xếp theo lịch thi và hạn sắp tới. Chọn ⛺ Camp khi dồn sức, 💤 Rest khi nghỉ; cuối tuần xem thành tích.</p>
         <div class="clk24 clk24-w" data-clk24></div>
-        <section class="wcard wwalk" id="w-walk" hidden aria-label="Nhiệm vụ đi bộ hôm nay"></section>   <!-- (01/11 tối) đồng hồ 24 giờ: ngày hôm nay còn bao nhiêu -->
+        <section class="wcard wwalk" id="w-walk" hidden aria-label="Nhiệm vụ đi bộ hôm nay"></section>
 
-        <!-- (v1.00.42 W8) ví phút + phiên tập trung 25/5 + âm nền -->
         <div class="wtop">
           <section class="wcard purse" aria-label="Số dư ví">
             <span class="wl">Số dư ví</span>
@@ -217,7 +210,6 @@
         <div class="calstats" id="w-stats"></div>
         <div id="wal-exams"></div>
         <details class="wlog"><summary>Sổ ví gần đây</summary><ul id="w-log"></ul></details>
-        <!-- (v1.00.40) gộp tab "Hôm nay": việc trong ngày, chế độ ngày, lịch thi và hạn nộp hiện ngay dưới lịch -->
         <div class="sem" id="cal-day">
           <h2 id="day-title" style="font-size:20px;margin:18px 0 6px">Hôm nay</h2>
                     <div id="day-body"><p class="skeleton">Đang đọc…</p></div>
@@ -279,7 +271,7 @@
         <h1>Thời khoá biểu toàn kỳ</h1>
         <p class="lead">Thời khoá biểu và deadline trong Notion: tuần ở trên, cả tháng ở dưới. Muốn đổi lịch, nhắn cho Copilot.</p>
         <div id="cal-exams"></div>
-        <div class="campus" data-campus></div>   <!-- (v1.00.60) bản đồ trường -->
+        <div class="campus" data-campus></div>
         <div class="calstats" id="cal-stats" aria-live="polite"></div>
         <div class="cal-nav">
           <span class="wk" id="cal-wk">Đang đọc…</span>
@@ -372,7 +364,6 @@
         <div id="grad-body"><p class="skeleton">Đang tính…</p></div>
       </div>
     </section>
-    <!-- (v1.00.42) Giới thiệu + MSSV (lưu mã hoá DPAPI trên máy, giao diện không bao giờ hiện lại số) -->
     <section class="panel" id="p-about" role="tabpanel" aria-labelledby="t-about">
       <div class="wrap wide sem">
         <h1>Life Assistant OS</h1>
@@ -416,7 +407,6 @@
     </section>
   </aside>
   <aside class="side-r" id="side-pe" aria-label="Thanh bên học kỳ">
-    <!-- (24/11/2026) GDTC tự chọn đã chuyển vào bảng điểm tab Học kỳ (mục con #sem-pe); thanh bên chỉ còn Kỳ hè · Học lại -->
     <h2>Kỳ hè · Học lại <button class="x" id="pe-close" aria-label="Đóng">×</button></h2>
     <div class="sidetabs" role="tablist" aria-label="Mục thanh bên">
       <button role="tab" data-st="su" aria-selected="true">Kỳ hè</button><button role="tab" data-st="rt" aria-selected="false">Học lại<span id="c-rt"></span></button>
@@ -434,6 +424,6 @@
     </div>
   </aside>
 </div>
-<script src="uc.js"></script>
+<script src="bedtime.js"></script><script src="hust-plan.js"></script><script src="campus.js"></script><script src="uc.js"></script>
 </body>
 </html>

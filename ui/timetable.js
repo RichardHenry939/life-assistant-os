@@ -1,6 +1,3 @@
-// Tab Thời khoá biểu: lịch thi, 3 ô số liệu, lịch tuần lưới giờ, tờ lịch ngày, lịch tháng; tính bằng lõi time / exam / walk.
-// Dữ liệu thật qua data.js (chỉ GET): buổi học /api/events, thi (/api/events + fami), hạn /api/phone/today, ngoại khoá đã đăng ký (ctsv.mine).
-// Đi tắt: máy chủ chỉ dựng buổi học từ hôm nay trở đi và chưa lọc theo "Tuần học" (chưa biết ngày đầu học kỳ) — tuần đã qua trống, tuần học hiện ở ghi chú khối.
 import * as T from './lib/time/index.js';
 import * as X from './lib/exam/index.js';
 import * as K from './lib/walk/index.js';
@@ -14,24 +11,22 @@ const TODAY = T.dayOfInstant(NOW);
 const DOW = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'];
 const HAN_LOAI = { viec: 'Việc của bạn', ctsv: 'Ngoại khoá · CTSV', hoc_bong: 'Học bổng', mooc: 'MOOC', hoc_phi: 'Học phí' };
 
-let SAMPLE = [];          // tên giữ để ít sửa phần vẽ: giờ là sự kiện THẬT đã quy về hình dạng cũ
+let SAMPLE = [];
 let STEPS_BY_DAY = {}, STEPS_TODAY = null;
 let LOAD = { ok: false, at: null, note: '' };
 let WEEK1 = null;
-let TUAN = null;   // /api/events .tuan: {trang_thai: 'ehust' | 'chua_doc_duoc_ehust', tuan_1}   // thứ Hai tuần 1 (Cài đặt › Học kỳ); chưa đặt thì không đánh số / lọc tuần
+let TUAN = null;
 const weekNo = (d) => Math.floor((Date.parse(`${mondayOf(d)}T00:00:00Z`) - Date.parse(`${WEEK1}T00:00:00Z`)) / (7 * 864e5)) + 1;
 const at = (d, hm) => `${d}T${hm}:00+07:00`;
 
-// Ghi đè NGHỈ / DỜI do máy chủ áp sẵn trong /api/events (lớp phủ, dữ liệu trường không đổi): chỉ đổi sang khuôn nhãn cũ của trang.
 const ovOf = (e) => ({ ...(e.cancelled ? { cancelled: { ly_do: e.cancelled.reason || 'không ghi lý do' } } : {}),
   ...(e.moved ? { moved: { tu: e.moved.from, ly_do: e.moved.reason || '' } } : {}) });
 async function loadData() {
   const from = T.addDays(mondayOf(TODAY), -7), to = T.addDays(TODAY, 120);
   const [ev, L, td, cw, fit, fz, hk] = await Promise.all([D.events(at(from, '00:00'), at(to, '23:59')), D.school(), D.today(), D.classesWeek(), D.kho('fitness'), D.fitnessToday(), D.hocKy()]);
-  WEEK1 = null;   // máy chủ lọc tuần theo eHUST (tuan_nguon); không đánh số tuần ở trang
+  WEEK1 = null;
   const hp = L?.hoc_phan ?? {};
   const tenMon = (code) => hp[code]?.ten ?? '';
-  // Hình thức Offline/Online theo cột 3 bảng qldt ("Offline", dòng 1), khoá theo mã + loại.
   const hinhThuc = {};
   for (const r of L?.tkb?.rows ?? []) {
     const h = String(r[1] ?? '').match(/-\s*([A-Z]{2,4}\d{3,4}[A-Z]?)\s*\(([^)]+)\)/);
@@ -49,7 +44,7 @@ async function loadData() {
         attend: hinhThuc[`${m[1]}|${m[2]}`] || undefined, notes: m[1] + (tuan ? ` · Tuần ${tuan}` : '') + (e.tuan_xac_minh === false ? ' · chưa xác minh tuần' : ''),
         unverified: e.tuan_xac_minh === false, id: e.id, ...ovOf(e) });
     } else if (e.kind === 'thi') {
-      out.push({ kind: 'Exam', title: `Thi: ${String(e.title).replace(/^Thi\s*/, '')}`, notes: '', start: e.start, end: e.end, location: place });
+      out.push({ kind: 'Exam', title: `Thi: ${String(e.title).replace(/^Thi\s*/, '')}`, notes: e.ghi_chu ?? '', start: e.start, end: e.end, location: place });
     } else {
       out.push({ kind: 'Event', title: e.title, start: e.start, end: e.end, location: place, notes: e.source === 'tro_ly' ? 'Bạn thêm qua Trợ lý' : '', id: e.id, ...ovOf(e) });
     }
@@ -74,7 +69,6 @@ async function loadData() {
     note: !ev && !L ? 'Chưa đọc được máy chủ LifeAOS (/api/events, kho trường).' : !L ? 'Chưa có bản đọc trang trường (kho school-latest).' : '' };
 }
 
-// ---- tiện ích (cùng tên với bản cũ để dễ đối chiếu) ----
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const vnHM = (iso) => (iso && iso.length > 10 ? T.minToHm(T.minuteOfDay(new Date(iso))) : '');
@@ -91,7 +85,6 @@ let calMonth = TODAY.slice(0, 7);
 
 function evInfo(e, now) {
   const dl = e.kind === 'Deadline';
-  // Buổi NGHỈ / DỜI: nhãn "❌ NGHỈ (lý do)" / "↪ DỜI" đứng đầu tên, khối mờ gạch chéo (lớp .nghi).
   const ov = e.cancelled ? `❌ NGHỈ (${e.cancelled.ly_do}) · ` : e.moved ? `↪ DỜI${e.moved.ly_do ? ` (${e.moved.ly_do})` : ''} · ` : '';
   const parts = e.title.split(' · ');
   const online = !dl && (e.attend ? e.attend === 'online' : /^online/i.test(e.location || ''));
@@ -119,7 +112,6 @@ function dayLi(e, dl, now) {
     (e.unverified ? '<small class="unv-tag">Chưa xác minh tuần (chưa đọc được tuần học từ eHUST)</small>' : '') + '</li>';
 }
 
-// ---- lịch thi đầu tab (bản cũ: #cal-exams từ bảng trạng thái thi của trường; ở đây từ sự kiện Exam qua lõi exam) ----
 function renderExams() {
   const leftTxt = (m) => (m < 0 ? 'quá hạn' : m >= 2880 ? `còn ${Math.floor(m / 1440)} ngày` : m >= 120 ? `còn ${Math.floor(m / 60)} giờ` : `còn ${m} phút`);
   const rows = calEvents().filter((e) => e.kind === 'Exam' && endMs(e) >= NOW_MS).sort((a, b) => a.start.localeCompare(b.start));
@@ -213,7 +205,6 @@ function renderWeek() {
 }
 
 function walkDayHTML() {
-  // Mục tiêu theo lõi walk (tuần có thi → mục tiêu tuần thi), khung đi = khoảng trống đầu tiên đủ phút đi.
   const exams = calEvents().filter((e) => e.kind === 'Exam').map((e) => e.start);
   const target = K.targetFor(TODAY, STEPS_BY_DAY, exams);
   const sl = K.slot(calEvents().filter((e) => !e.cancelled), TODAY, Math.ceil(target / K.DEFAULT_WALK.steps_per_min));
@@ -241,14 +232,11 @@ function renderDayCard() {
       (sch.length ? `<ul class="dc-list">${sch.map((e) => li(e, false)).join('')}</ul>` : '<p class="dc-empty">Không có buổi học hay sự kiện.</p>') + '</section>';
   const b = $('dc-today'); if (b) b.onclick = () => selectDay(TODAY);
   cancelUi(el, sch);
-  // Bản cũ: goTo('extra:run'). Bản mới dùng lại nút "Fitness" của nhóm Ngoại khoá (extra.js lo chuyển tab con), không sửa extra.js.
   const g = $('dc-walk-go'); if (g) g.onclick = (ev) => { ev.stopPropagation(); document.querySelector('[data-go="extra:run"]')?.click(); };
 }
 
-// Sửa lịch qua lớp ghi đè của máy chủ (dữ liệu trường không đổi): NGHỈ (/api/events/cancel), DỜI giờ / phòng (/api/events/move, chỉ buổi trường),
-// Gỡ nghỉ / dời (/api/events/uncancel). Lý do bắt buộc; luật kiểm ở máy chủ, trang chỉ hiện lỗi trả về.
 const isoLocal = (v) => (v && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) ? v + ':00+07:00' : null);
-let editMsg = '';   // lời báo sau khi ghi; vẽ lại tờ lịch xong mới hiện
+let editMsg = '';
 function cancelUi(el, sch) {
   const can = sch.filter((e) => e.id && !e.cancelled && endMs(e) >= NOW_MS);
   const ov = sch.filter((e) => e.id && (e.cancelled || e.moved));
@@ -342,12 +330,8 @@ function selectDay(d, from) {
 }
 const shiftMonth = (k) => { let [yy, mm] = calMonth.split('-').map(Number); mm += k; if (mm < 1) { mm = 12; yy--; } if (mm > 12) { mm = 1; yy++; } calMonth = `${yy}-${String(mm).padStart(2, '0')}`; renderCal(); };
 
-// ---- Kế hoạch tự học · xuất lịch (lõi ui/lib/selfstudy) ----
-// Giờ tự học / tuần = số cuối chuỗi khối lượng "4(3-0-2-8)" của học phần (kho trường), chỉ môn có tín chỉ.
-// Đi tắt: chưa biết ngày kết thúc học kỳ nên lịch lặp PLAN_WEEKS tuần; chưa tránh ngày Rest / hoạt động đã đăng ký; .xlsx chưa làm.
 const PLAN_WEEKS = 4;
 const hTxt = (m) => String(Math.round((m / 60) * 10) / 10).replace('.', ',');
-// Kế hoạch tự học tính ở máy chủ (GET /api/study-plan?pct=, lõi selfstudy); trang chỉ vẽ và xuất .ics.
 async function studyPlan() {
   const r = await fetch('/api/study-plan?pct=' + encodeURIComponent($('plan-pct').value), { cache: 'no-store' });
   const j = await r.json().catch(() => ({}));

@@ -1,9 +1,5 @@
-// Ghi đè lịch bằng tay: buổi NGHỈ / DỜI kèm lý do + nguồn, gỡ được; chỉ là lớp phủ, không xoá buổi, không sửa danh sách gốc, áp lại vẫn vậy.
-// NGHỈ: tên thêm " · ❌ NGHỈ (lý do)" + `cancelled`, mọi luật đọc lịch bỏ buổi đó. DỜI: đổi giờ (giữ thời lượng; thiếu giờ kết thúc gốc → 90 phút) / phòng.
-// Khác bản cũ (cố ý): giờ dời mới phải là ISO CÓ múi giờ; mục sai dạng bị `checkOverride` từ chối thay vì lặng lẽ bỏ qua.
 import {} from "../time/clock.js";
 import { instantOf } from "../time/instant.js";
-/** Thời lượng mặc định khi buổi gốc không có giờ kết thúc (bản cũ `DEFAULT_MIN`). */
 export const DEFAULT_MIN = 90;
 export const NO_REASON = 'không ghi lý do';
 export class OverrideError extends Error {
@@ -12,7 +8,6 @@ export class OverrideError extends Error {
 const str = (v) => (typeof v === 'string' ? v : v === null || v === undefined ? '' : String(v));
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const HM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-/** Kiểm một mục ghi đè trước khi lưu; sai thì ném `OverrideError` (lý do bằng tiếng Việt). */
 export function checkOverride(o) {
     if (!o || typeof o.id !== 'string' || o.id.trim() === '')
         throw new OverrideError('thiếu id');
@@ -27,7 +22,7 @@ export function checkOverride(o) {
             throw new OverrideError('DỜI phải có giờ mới hoặc phòng mới');
         if (o.newEnd && !o.newStart)
             throw new OverrideError('DỜI có giờ kết thúc mới thì phải có giờ bắt đầu mới');
-        const a = o.newStart ? instantOf(o.newStart) : 0; // thiếu múi giờ → TzError
+        const a = o.newStart ? instantOf(o.newStart) : 0;
         const b = o.newEnd ? instantOf(o.newEnd) : a;
         if (Number.isNaN(a) || Number.isNaN(b))
             throw new OverrideError('giờ dời không hợp lệ');
@@ -36,11 +31,9 @@ export function checkOverride(o) {
     }
     return o;
 }
-/** Mã môn của buổi: phần trước " · " của tên. */
 export function classCode(e) {
     return str(e.title).split(' · ')[0].trim();
 }
-/** Buổi `e` có khớp mục ghi đè `o` không (ngày, mã môn tuỳ chọn, giờ bắt đầu tuỳ chọn). */
 export function hit(e, o) {
     const st = str(e.start);
     if (e.kind !== 'Class' || !st.includes('T') || st.slice(0, 10) !== o.date)
@@ -51,16 +44,13 @@ export function hit(e, o) {
         return false;
     return true;
 }
-/** Xem trước: các buổi SẼ bị đánh dấu (chưa có ghi đè nào). Dùng cho bước "xem trước → hỏi xác nhận". */
 export function matches(events, date, code, hm) {
     return events.filter((e) => hit(e, { date, code: code ?? null, hm: hm ?? null }) && !e.overrideId);
 }
-/** Thêm (hoặc thay mục cùng id) — trả danh sách mới, không sửa danh sách cũ. */
 export function addOverride(items, item) {
     checkOverride(item);
     return [...items.filter((x) => x.id !== item.id), item];
 }
-/** Gỡ theo id, hoặc mọi ghi đè của một ngày (và mã môn nếu có). Trả [còn lại, đã gỡ]. */
 export function removeOverrides(items, by) {
     const ids = new Set(by.ids ?? []);
     const keep = [];
@@ -71,15 +61,10 @@ export function removeOverrides(items, by) {
     }
     return [keep, gone];
 }
-/** 'YYYY-MM-DDTHH:MM:00+07:00' của một thời điểm. */
 function iso7(ms) {
     const d = new Date(ms + 7 * 3600000);
     return `${d.toISOString().slice(0, 16)}:00+07:00`;
 }
-/**
- * Áp ghi đè lên danh sách mục lịch. Mỗi buổi lấy mục ghi đè ĐẦU TIÊN khớp (thứ tự `items`).
- * Không sửa danh sách gốc; gọi lại nhiều lần vẫn vậy.
- */
 export function applyOverrides(events, items) {
     if (items.length === 0)
         return [...events];
@@ -106,7 +91,6 @@ export function applyOverrides(events, items) {
                         dur = b - a;
                 }
                 catch {
-                    /* buổi gốc thiếu múi giờ: dùng thời lượng mặc định */
                 }
                 const ne = o.newEnd ? instantOf(o.newEnd) : ns + dur;
                 e.start = iso7(ns);
@@ -126,11 +110,9 @@ export function applyOverrides(events, items) {
         return e;
     });
 }
-/** Buổi đã bị đánh dấu NGHỈ (bằng ghi đè hoặc tên có chữ "NGHỈ" như nguồn trường ghi). */
 export function isCancelled(e) {
     return Boolean(e.cancelled) || str(e.title).includes('NGHỈ');
 }
-/** Lịch thật phải đi: bỏ buổi NGHỈ (cho nơi không muốn hiện buổi nghỉ, vd đẩy lên điện thoại). */
 export function activeEvents(events) {
     return events.filter((e) => !isCancelled(e));
 }

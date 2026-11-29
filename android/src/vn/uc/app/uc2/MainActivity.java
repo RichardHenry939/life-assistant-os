@@ -12,13 +12,10 @@ import android.widget.FrameLayout;
 
 import org.json.JSONObject;
 
-/** Màn chính: trang assets/app.html đọc máy chủ UC mới qua cầu JS (mã thiết bị không bao giờ đưa vào trang). */
 public class MainActivity extends Activity {
     private WebView view;
-    // Danh sách có chủ ý (bảng kiểm kê 27/11 mục (b)); đường chưa có trên máy chủ trả 404 -> app hiện "Chưa có dữ liệu".
     static final String GET_RE = "/api/(health|lecture|data/(health|weather|scheduler|cloud-sync)|phone/(today|classes|focus|fitness|wake|punctual|lock|ngoai-khoa"
             + "|ngu-som|wake/alarms|settings|calendar|study-plan|wallet|suggest|study|certs|scholarships|admin|inbox|lecture/list|attend))(\\?[A-Za-z0-9_=&%.\\-]{0,200})?";
-    // Tên theo da-lam-may-chu.md đợt 2. wallet/focus, translate, nlm/add, suggest/run: máy chủ chưa có -> 404, app báo "chưa hỗ trợ".
     static final String IMG_RE = "/api/phone/(anh/[a-z-]{1,20}|ngoai-khoa/anh/[0-9]{1,12})";
     static final String POST_RE = "/api/phone/(wallet/focus-offline|wake/alarms|settings|ngu-som|chat|ai/nhanh|lecture/(start|stop)|wallet/(giai-tri|focus|ngay-tap-trung)|camp-rest|inbox/upload|drl/cham-lai|summer|translate|nlm/add|suggest/run)";
     private android.webkit.ValueCallback<android.net.Uri[]> pick;
@@ -33,7 +30,6 @@ public class MainActivity extends Activity {
         }
         @Override public boolean onJsAlert(WebView w, String url, String msg, android.webkit.JsResult r) { return box(msg, r, false); }
         @Override public boolean onJsConfirm(WebView w, String url, String msg, android.webkit.JsResult r) { return box(msg, r, true); }
-        /** <input type=file> (Inbox): bộ chọn tệp của Android; trang tự đọc tệp và gửi qua UC.post. */
         @Override public boolean onShowFileChooser(WebView w, android.webkit.ValueCallback<android.net.Uri[]> cb, FileChooserParams p) {
             if (pick != null) pick.onReceiveValue(null);
             pick = cb;
@@ -89,8 +85,8 @@ public class MainActivity extends Activity {
         view.addJavascriptInterface(new Bridge(), "UC");
         view.setWebViewClient(new Links());
         view.setWebChromeClient(new Dialogs());
-        view.loadUrl("file:///android_asset/app.html");
-        // Android 15+ vẽ tràn dưới thanh hệ thống -> chừa chỗ bằng đệm của khung chứa
+        String tab = tabExtra(getIntent());
+        view.loadUrl("file:///android_asset/app.html" + (tab.isEmpty() ? "" : "#tab=" + tab));
         FrameLayout box = new FrameLayout(this);
         box.setBackgroundColor(getColor(R.color.paper));
         box.addView(view);
@@ -107,16 +103,26 @@ public class MainActivity extends Activity {
         view.evaluateJavascript("window.onPerms && onPerms()", null);
     }
 
+    static String tabExtra(android.content.Intent i) {
+        String t = i == null ? null : i.getStringExtra("tab");
+        return t != null && t.matches("[a-z]{2,8}") ? t : "";
+    }
+
+    @Override protected void onNewIntent(android.content.Intent i) {
+        super.onNewIntent(i);
+        String t = tabExtra(i);
+        if (!t.isEmpty() && view != null) view.evaluateJavascript("window.show && show('" + t + "')", null);
+    }
+
     @Override protected void onResume() { super.onResume(); if (view != null) view.evaluateJavascript("window.onPerms && onPerms()", null); }
 
-    static final int UP_MAX = 25 * 1024 * 1024, UP_CHUNK = 512 * 1024;   // khớp shell/inbox-upload.mjs (UPLOAD_MAX, CHUNK_MAX)
+    static final int UP_MAX = 25 * 1024 * 1024, UP_CHUNK = 512 * 1024;
 
     private void upMsg(String json) {
         String js = "window.onUpload && onUpload(" + JSONObject.quote(json) + ")";
         runOnUiThread(() -> view.evaluateJavascript(js, null));
     }
 
-    /** Gửi tệp vào Inbox theo khúc (≤ 512 KB mỗi khúc, ≤ 25 MB). Không xếp hàng: lỗi mạng thì báo, chủ gửi lại khi laptop bật. */
     private void upload(android.net.Uri u) {
         String name = "tep"; long size = -1;
         try (android.database.Cursor c = getContentResolver().query(u, null, null, null, null)) {
@@ -154,7 +160,6 @@ public class MainActivity extends Activity {
 
     private boolean has(String p) { return checkSelfPermission(p) == android.content.pm.PackageManager.PERMISSION_GRANTED; }
 
-    /** Trạng thái các quyền cho gọi dậy / đúng giờ (Cài đặt hiện từng dòng + nút Cấp). */
     private String perms() {
         try {
             android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
@@ -167,7 +172,9 @@ public class MainActivity extends Activity {
                     .put("loc_bg", android.os.Build.VERSION.SDK_INT < 29 || has(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION))
                     .put("fsi", android.os.Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent())
                     .put("exact", android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms())
-                    .put("battery", getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName())).toString();
+                    .put("battery", getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName()))
+                    .put("activity", android.os.Build.VERSION.SDK_INT < 29 || has(android.Manifest.permission.ACTIVITY_RECOGNITION))
+                    .put("usage", Phone.usageOk(this)).toString();
         } catch (Exception e) { return "{}"; }
     }
 
@@ -182,17 +189,17 @@ public class MainActivity extends Activity {
             case "notif": if (v >= 33) requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 8); break;
             case "camera": requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 8); break;
             case "loc": requestPermissions(new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION}, 8); break;
-            // Android 11+: vị trí "mọi lúc" chỉ cấp trong trang Cài đặt, và chỉ sau khi đã có vị trí khi dùng app.
             case "loc_bg": if (!has(android.Manifest.permission.ACCESS_FINE_LOCATION)) ask("loc");
                 else if (v >= 29) requestPermissions(new String[]{android.Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 8); break;
             case "fsi": if (v >= 34) settings(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, true); break;
             case "exact": if (v >= 31) settings(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, true); break;
             case "battery": settings(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, true); break;
+            case "activity": if (v >= 29) requestPermissions(new String[]{android.Manifest.permission.ACTIVITY_RECOGNITION}, 8); break;
+            case "usage": settings(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS, false); break;
             default: break;
         }
     }
 
-    /** Tắt tối ưu pin (bạn tự bấm Cho phép) khi đã có kênh thông báo hoặc mã thiết bị: để máy ngủ vẫn nhận tin / gọi dậy. */
     private void askBattery() {
         android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
         if ((Store.topic(this).isEmpty() && !Store.hasToken(this)) || pm.isIgnoringBatteryOptimizations(getPackageName())) return;
@@ -224,7 +231,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String version() {
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return ""; }
         }
-        /** Đọc clipboard, tìm địa chỉ máy chủ và mã thiết bị rồi lưu thẳng qua Store: mã không bao giờ đi vào trang. */
         @JavascriptInterface public String pasteClip() {
             try {
                 android.content.ClipboardManager cm = getSystemService(android.content.ClipboardManager.class);
@@ -246,13 +252,42 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void open(String url) { runOnUiThread(() -> openLink(url)); }
 
-        /** Đường ghi cho phép (chủ 27/11: mọi thao tác ghi làm được trên điện thoại). Lỗi mạng -> xếp hàng Outbox.
-         *  Kết quả window.onPost(path, {code, body, queued, msg}). Máy chủ phải có đường trong PHONE_POST_PATHS. */
         @JavascriptInterface public void post(String path, String json) {
             if (path == null || !path.matches(POST_RE) || json == null) return;
             new Thread(() -> {
                 String out;
                 try {
+                    long now = System.currentTimeMillis();
+                    JSONObject lr = path.equals(Guard.ALARMS) ? Local.set(MainActivity.this, json, now) : null;
+                    boolean ns = path.equals("/api/phone/ngu-som"), nsOn = ns && new JSONObject(json).optBoolean("bat", false);
+                    if (nsOn) { Local.nguSomOn(MainActivity.this, now); lr = Local.res(200, new java.util.LinkedHashMap<>(java.util.Collections.singletonMap("ok", (Object) true))); }
+                    if (path.equals("/api/phone/settings")) lr = Local.setCaiDat(MainActivity.this, json, now);
+                    if (lr != null && lr.optInt("code") != 200) { deliver(path, lr.toString()); return; }
+                    if (lr != null) {
+                        Guard.kick();
+                        JSONObject r = Guard.parse(Store.post(MainActivity.this, path, json));
+                        if (r != null && r.optInt("code") != 0) { if (path.equals(Guard.ALARMS)) Local.alarmsSent(MainActivity.this); deliver(path, r.toString()); return; }
+                        deliver(path, lr.put("msg", "Đã lưu trên điện thoại; tự đồng bộ với máy tính khi có đường.").toString());
+                        return;
+                    }
+                    if (ns) {
+                        JSONObject r = Guard.parse(Store.post(MainActivity.this, path, json));
+                        deliver(path, r != null && r.optInt("code") != 0 ? r.toString() : new JSONObject().put("code", 0).put("queued", false).put("can_may_tinh", true)
+                            .put("msg", "Tắt Ngủ sớm cần máy tính (máy tính kiểm luật nới khoá). Bật máy tính rồi thử lại.").toString());
+                        return;
+                    }
+                    if (Queue.directOnly(path)) {
+                        JSONObject r = Guard.parse(Store.post(MainActivity.this, path, json));
+                        deliver(path, r != null && r.optInt("code") != 0 ? r.toString() : new JSONObject().put("code", 0).put("queued", false).put("can_may_tinh", true)
+                            .put("msg", Queue.reason(path, json, 0)).toString());
+                        return;
+                    }
+                    if (path.matches("/api/phone/(chat|ai/nhanh)")) {
+                        JSONObject r = Guard.parse(Store.post(MainActivity.this, path, json));
+                        deliver(path, r != null && r.optInt("code") != 0 ? r.toString() : new JSONObject().put("code", 0).put("queued", false).put("can_may_tinh", true)
+                            .put("msg", "Cần máy tính: chatbot và phòng chat chỉ chạy trên máy tính. Bật máy tính (và Tailscale) rồi gửi lại.").toString());
+                        return;
+                    }
                     JSONObject r = Outbox.list(MainActivity.this).length() > 0 ? null : Guard.parse(Store.post(MainActivity.this, path, json));
                     if (r != null && r.optInt("code") != 0) out = r.toString();
                     else {
@@ -261,16 +296,21 @@ public class MainActivity extends Activity {
                         if (why.isEmpty()) Guard.kick();
                     }
                 } catch (Exception e) { out = "{\"code\":0,\"queued\":false,\"msg\":\"Lỗi app\"}"; }
-                String js = "window.onPost && onPost(" + JSONObject.quote(path) + "," + JSONObject.quote(out) + ")";
-                runOnUiThread(() -> view.evaluateJavascript(js, null));
+                deliver(path, out);
             }).start();
         }
+        private void deliver(String path, String out) {
+            String js = "window.onPost && onPost(" + JSONObject.quote(path) + "," + JSONObject.quote(out) + ")";
+            runOnUiThread(() -> view.evaluateJavascript(js, null));
+        }
         @JavascriptInterface public String outbox() {
-            try { return new JSONObject().put("cho", Outbox.list(MainActivity.this).length()).put("gan_nhat", Store.pref(MainActivity.this, "outbox_last")).toString(); }
+            try {
+                org.json.JSONArray a = Outbox.list(MainActivity.this), v = new org.json.JSONArray();
+                for (int i = 0; i < a.length(); i++) { JSONObject o = a.optJSONObject(i); if (o != null) v.put(new JSONObject().put("path", o.optString("path")).put("at", o.optLong("at")).put("can_may_tinh", Queue.needsComputer(o.optString("path")))); }
+                return new JSONObject().put("cho", a.length()).put("viec", v).put("gan_nhat", Store.pref(MainActivity.this, "outbox_last")).toString();
+            }
             catch (Exception e) { return "{}"; }
         }
-        /** Ảnh trường / nền: chỉ /api/phone/anh/<loại>, tối đa 3 MB, lưu đệm ở thư mục cache để laptop tắt vẫn hiện.
-         *  Kết quả window.onImage(path, dataUrl | ""). */
         @JavascriptInterface public void image(String path) {
             if (path == null || !path.matches(IMG_RE)) return;
             new Thread(() -> {
@@ -293,10 +333,8 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> view.evaluateJavascript(js, null));
             }).start();
         }
-        /** Cài đặt giao diện cục bộ (ngôn ngữ, múi giờ, khối Đại học, thứ tự khối) — bản tạm khi máy chủ chưa nhận. Khoá có tiền tố "ui:". */
         @JavascriptInterface public String prefGet(String k) { return k == null || !k.matches("[a-z_]{1,32}") ? "" : Store.pref(MainActivity.this, "ui:" + k); }
         @JavascriptInterface public void prefSet(String k, String v) { if (k != null && k.matches("[a-z_]{1,32}") && v != null && v.length() <= 4000) Store.put(MainActivity.this, "ui:" + k, v); }
-        /** Âm báo thức: chọn âm có sẵn của máy (bộ chọn RingtoneManager) hoặc tệp âm trên điện thoại; URI chỉ lưu ở máy (Store "am:<id>"). */
         @JavascriptInterface public void pickTone(String id, boolean file) {
             if (id == null || !id.matches("[A-Za-z0-9_-]{1,40}")) return;
             runOnUiThread(() -> {
@@ -307,10 +345,7 @@ public class MainActivity extends Activity {
                 try { startActivityForResult(i, file ? 14 : 13); } catch (Exception e) { tonePick = null; android.util.Log.w("UC2", "chon am " + e); }
             });
         }
-        /** Tên âm đã chọn cho báo thức id (rỗng = chưa chọn, dùng âm theo tên trong máy chủ). */
         @JavascriptInterface public String toneName(String id) { return id == null ? "" : Store.pref(MainActivity.this, "amten:" + id); }
-        /** Một lần cho các báo thức chưa có âm trên máy: tìm âm báo thức tên `name` (Homecoming) và lưu làm âm của chúng; không ghi đè âm chủ đã đổi.
-         *  Trả {found, ten}; không thấy thì không lưu gì (chuông dùng âm báo thức mặc định của máy). */
         @JavascriptInterface public String initTones(String idsCsv, String name) {
             try {
                 android.net.Uri u = name == null ? null : Guard.findTone(MainActivity.this, name);
@@ -319,9 +354,7 @@ public class MainActivity extends Activity {
                 return new JSONObject().put("found", u != null).put("ten", name).toString();
             } catch (Exception e) { return "{\"found\":false}"; }
         }
-        /** Âm báo thức của máy có tên này không (vd "Homecoming"). */
         @JavascriptInterface public boolean hasTone(String name) { return name != null && Guard.findTone(MainActivity.this, name) != null; }
-        /** Tập trung khi laptop tắt (FocusOff): không MSSV, ghi trên máy, gửi bù khi có đường. */
         @JavascriptInterface public String focusOffState() { return FocusOff.state(MainActivity.this); }
         @JavascriptInterface public String focusOffStart(int total, String subject) { String e = FocusOff.start(MainActivity.this, total, subject); Guard.kick(); return e; }
         @JavascriptInterface public void focusOffStop() { FocusOff.stop(MainActivity.this); Guard.kick(); }
@@ -333,11 +366,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void flush() { new Thread(() -> Outbox.flush(MainActivity.this)).start(); }
 
-        /** Chỉ các đường đọc máy chủ cho phép; kết quả trả về window.onApi(path, {code, body}). */
         @JavascriptInterface public void get(String path) {
             if (path == null || !path.matches(GET_RE)) return;
             new Thread(() -> {
                 String r = Store.get(MainActivity.this, path);
+                if (path.equals(Guard.ALARMS)) { JSONObject x = Guard.parse(r); if (x == null || x.optInt("code") != 200) r = Local.alarmsDoc(MainActivity.this, System.currentTimeMillis()).toString(); }
+                if (path.equals("/api/phone/settings")) r = Local.overlaySettings(MainActivity.this, r);
                 if (path.equals("/api/health") || path.equals("/api/phone/classes") || path.equals("/api/phone/lock")) UcWidget.update(MainActivity.this);
                 String js = "window.onApi && onApi(" + JSONObject.quote(path) + "," + JSONObject.quote(r) + ")";
                 runOnUiThread(() -> view.evaluateJavascript(js, null));

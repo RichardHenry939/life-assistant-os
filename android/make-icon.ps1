@@ -1,5 +1,3 @@
-# Sinh bieu tuong "UC moi": logo cu + nhan tron "2" mau cam (nam trong vung an toan cua adaptive icon).
-#   powershell -ExecutionPolicy Bypass -File make-icon.ps1
 Add-Type -AssemblyName System.Drawing
 $here = $PSScriptRoot
 

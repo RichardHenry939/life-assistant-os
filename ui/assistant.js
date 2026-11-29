@@ -1,6 +1,3 @@
-// Tab Chatbot hỗ trợ (+ Giới thiệu): cùng id/lớp với khối chat của UC cũ để style.css áp nguyên. CHƯA nối mô hình AI: câu gợi ý trả lời bằng luật trên dữ liệu thật (data.js); câu tự do chờ AI (chỗ nối: reply()).
-// Đính kèm chỉ trong trình duyệt; "Lưu vào Inbox tài liệu" / kéo thả ngoài tab chat đi qua addToInbox() của docs.js (chỉ tên + kích thước).
-// md() = lõi markdown (escape trước, link chỉ http/https/mailto). Lịch sử: localStorage 'ucm-chat-history' (40 dòng).
 import * as M from './lib/markdown/index.js';
 import * as I from './lib/inbox/index.js';
 import * as D from './data.js';
@@ -12,8 +9,6 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 export const md = (src) => M.render(src);
 
-// Vài dòng CSS cho phần markdown mới (tiêu đề, trích dẫn, vạch) + thông báo nhỏ + dòng "đã lưu". Đi tắt như docs.js navCss:
-// chèn từ JS vì style.css chưa có khối agent:chat; khi dọn style.css thì chuyển sang đó.
 (function chatCss() {
   if (document.getElementById('chat-v-css')) return;
   const st = document.createElement('style'); st.id = 'chat-v-css';
@@ -37,7 +32,6 @@ function toast(text, action) {
 }
 const openInbox = ['Mở Inbox', () => show('ib')];
 
-// Cùng 4 câu gợi ý như bản cũ (STARTERS).
 const STARTERS = ['Hôm nay mình nên làm gì?', 'Tuần này có hạn nộp nào?', 'Ngày mai học gì, phòng nào?', 'Tìm tài liệu Giải tích I'];
 const NOTE = '\n\n(Trả lời theo luật từ dữ liệu LifeAOS — chưa nối mô hình AI.)';
 const hmVN = (iso) => String(iso).slice(11, 16);
@@ -52,7 +46,6 @@ async function lichNgay(day) {
     return '- ' + hmVN(e.start) + (e.end ? '–' + hmVN(e.end) : '') + ' **' + e.title + '**' + (tenMon(L, code) ? ' · ' + tenMon(L, code) : '') + (e.place?.name ? ', phòng ' + e.place.name : '');
   });
 }
-// Câu gợi ý trả lời bằng thuật toán trên dữ liệu thật (tầng 0); câu khác chờ nối mô hình AI.
 const REPLIES = {
   [STARTERS[0]]: async () => {
     const [lich, td] = await Promise.all([lichNgay(dayVN()), D.today()]);
@@ -73,7 +66,6 @@ const REPLIES = {
     return 'Ngày mai (' + dmVN(dayVN(1)) + '):\n' + (lich.length ? lich.join('\n') : '- Không có buổi nào.');
   },
 };
-// "Tìm tài liệu <từ khoá>": tìm không dấu trong chỉ mục thư mục tài liệu (tên tệp + đường dẫn).
 async function timTaiLieu(q) {
   const ix = await D.kho('docs-index'); if (!ix?.files) return null;
   const k = I.fold(q); if (!k) return null;
@@ -85,7 +77,6 @@ async function timTaiLieu(q) {
     '\n\nMở tab **Tài liệu** để xem đủ.';
 }
 async function reply(text, files) {
-  // CHỖ NỐI SAU: gọi mô hình AI thật cho câu tự do.
   if (REPLIES[text]) { const r = await REPLIES[text]().catch(() => null); return (r ?? D.WAIT + ': chưa đọc được dữ liệu từ máy chủ LifeAOS.') + NOTE; }
   const m = String(text).match(/^tìm (?:tài liệu|tệp|file)\s+(.+)/i);
   if (m) { const r = await timTaiLieu(m[1].trim()).catch(() => null); return (r ?? D.WAIT + ': chưa có chỉ mục thư mục tài liệu.') + NOTE; }
@@ -113,7 +104,6 @@ function persist(role, text) {
 }
 for (const m of history) addMsg(m.role, m.text);
 
-/* tệp đính kèm (chỉ trong trình duyệt) */
 let atts = [];
 function renderAtts() {
   $('attachments').innerHTML = atts.map((a, i) => `<div class="att">
@@ -127,7 +117,6 @@ function renderAtts() {
 function attach(fileList) {
   for (const f of [...fileList].slice(0, 6 - atts.length)) {
     const img = f.type.startsWith('image/');
-    // Mặc định KHÔNG lưu: người dùng tự tick "Lưu vào Inbox tài liệu".
     atts.push({ name: f.name, size: f.size, isImage: img, url: img ? URL.createObjectURL(f) : '', save: false });
   }
   renderAtts();
@@ -157,6 +146,7 @@ function ask(text) {
   input.value = ''; autosize(); send.disabled = true;
   const pending = addMsg('ai', '', { thinking: true });
   setTimeout(async () => {
+    if (!files.length && await congCu(text, pending)) return;
     if (!files.length && !REPLIES[text] && !/^tìm (tài liệu|tệp|file)\s/i.test(text) && await lichTrongChat(text, pending)) return;
     const out = await reply(text, files);
     pending.querySelector('.text').innerHTML = md(out); persist('ai', out);
@@ -174,8 +164,6 @@ $('form').onsubmit = (e) => { e.preventDefault(); ask(input.value); };
 $('starters').innerHTML = STARTERS.map((s) => `<button class="chip">${esc(s)}</button>`).join('');
 $('starters').querySelectorAll('.chip').forEach((b) => b.onclick = () => ask(b.textContent));
 
-// Kéo thả: ở tab chat → đính kèm; tab khác → vào Inbox tài liệu (như bản cũ) qua addToInbox(), báo bằng thông báo nhỏ.
-// Ô #drop của tab Tài liệu tự lo (docs.js) nên bỏ qua để không thêm hai lần. Chỉ nhận kéo TỆP (không chữ / liên kết).
 const chatOn = () => $('p-chat').classList.contains('on');
 const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
 document.addEventListener('dragover', (e) => {
@@ -195,8 +183,6 @@ document.addEventListener('drop', (e) => {
 });
 document.addEventListener('uc-show', (e) => { if (e.detail === 'chat') input.focus(); });
 
-/* Lịch cá nhân qua Trợ lý: câu thường → POST /api/events/parse → thẻ nháp sửa được → POST /api/events. "Xem lịch cá nhân" → danh sách + Huỷ.
-   Luật huỷ (30 phút cuối, "đã báo ai") nằm ở máy chủ (events-classify.mjs); ở đây chỉ hiện lời máy chủ trả. */
 const LOAI = { hoc: 'Buổi học', thi: 'Thi', hen: 'Hẹn với người khác', tu_to_chuc: 'Tự tổ chức (có địa điểm)', ca_nhan: 'Việc cá nhân' };
 const XEM_LICH = /^(xem )?(lịch|lich)( cá nhân| ca nhan| của tôi| cua toi| sắp tới| sap toi)?\s*$/i;
 const toLocal = (iso) => (iso ? String(iso).slice(0, 16) : '');
@@ -232,7 +218,6 @@ async function api(path, body) {
   h.querySelector('#lich-hint button').onclick = () => ask('Xem lịch cá nhân');
 })();
 
-/** Trả true nếu câu là việc lịch (đã trả lời trong `pending`). */
 async function lichTrongChat(text, pending) {
   const box = pending.querySelector('.text');
   if (XEM_LICH.test(text.trim())) { await hienLich(box); persist('ai', '(danh sách lịch cá nhân)'); return true; }
@@ -312,4 +297,74 @@ function formHuy(li, ev) {
     li.querySelector('.meta').insertAdjacentHTML('beforeend', ' · đã huỷ');
     if (r.nhac) { li.insertAdjacentHTML('beforeend', `<div class="lich-err">${esc(r.nhac)}</div>`); toast(r.nhac); }
   };
+}
+
+const XEM_THI = /^(xem )?(lịch|lich) thi\s*\??$/i;
+const NGHI = /^(nghỉ|nghi|dời|doi)\s+(.+)$/i;
+const ngayCau = (s) => {
+  const t = s.toLowerCase(), base = (off) => dayVN(off);
+  if (/\b(ngày mai|mai)\b/.test(t)) return base(1);
+  if (/\b(hôm nay|hom nay)\b/.test(t)) return base(0);
+  const m = t.match(/\b(\d{1,2})\s*\/\s*(\d{1,2})(?:\s*\/\s*(\d{2,4}))?\b/);
+  if (!m) return null;
+  const y = m[3] ? (m[3].length === 2 ? '20' + m[3] : m[3]) : base(0).slice(0, 4);
+  return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+};
+const gioTu = (s) => { const m = s.match(/(\d{1,2})\s*(?::|h)\s*(\d{2})?/i); return m ? m[1].padStart(2, '0') + ':' + (m[2] ?? '00') : null; };
+export function tachNghi(text) {
+  const m = String(text).trim().match(NGHI); if (!m) return null;
+  const doi = /^d/i.test(m[1]);
+  let rest = m[2];
+  const lyDo = rest.match(/\b(?:vì|vi|do|lý do)\s+(.+)$/i); if (lyDo) rest = rest.slice(0, lyDo.index);
+  const phong = rest.match(/\bphòng\s+([^\s,]+)/i); if (phong) rest = rest.replace(phong[0], ' ');
+  const sang = rest.match(/\bsang\s+(.+)$/i); if (sang) rest = rest.slice(0, sang.index);
+  const ma = rest.match(/\b([A-Za-z]{2,5}\d{3,5}[A-Za-z]?)\b/);
+  const ngay = ngayCau(rest);
+  const gio = gioTu(rest.replace(/\b\d{1,2}\s*\/\s*\d{1,2}(\s*\/\s*\d{2,4})?\b/, ' '));
+  return { loai: doi ? 'doi' : 'nghi', ngay, ma_mon: ma ? ma[1].toUpperCase() : null, gio, gio_moi: sang ? gioTu(sang[1]) : null, phong_moi: phong ? phong[1] : null, ly_do: lyDo ? lyDo[1].trim() : '' };
+}
+
+async function congCu(text, pending) {
+  const box = pending.querySelector('.text');
+  if (XEM_THI.test(text.trim())) { await hienLichThi(box); persist('ai', '(lịch thi)'); return true; }
+  const q = tachNghi(text);
+  if (!q) return false;
+  if (!q.ngay) { box.innerHTML = md('Câu ' + (q.loai === 'doi' ? 'DỜI' : 'NGHỈ') + ' cần ngày, ví dụ “Nghỉ IT1108 3/12 vì thầy ốm” hoặc “Nghỉ mai”.'); return true; }
+  const [c, r] = await api('/api/events/lich-nghi', q).catch(() => [0, {}]);
+  if (c !== 200) { box.innerHTML = md(r.msg || 'Không gọi được máy chủ LifeAOS.'); return true; }
+  theNghi(box, q, r); persist('ai', `(xem trước ${q.loai === 'doi' ? 'DỜI' : 'NGHỈ'} ${q.ma_mon ?? ''} ${q.ngay})`); $('chat-log').scrollTop = 1e9;
+  return true;
+}
+
+function theNghi(box, q, r) {
+  const TEN = q.loai === 'doi' ? 'DỜI' : 'NGHỈ';
+  const li = (e) => `<li><b>${esc(e.title)}</b><div class="meta">${esc(hmd(e.start))}${e.place ? ' · ' + esc(e.place.name) : ''}</div></li>`;
+  const daCo = r.da_co?.length ? `<p class="lich-note">Đã có NGHỈ / DỜI từ trước: ${r.da_co.map((e) => esc(e.title + ' ' + hmd(e.start))).join('; ')}.</p>` : '';
+  if (!r.se_danh_dau.length) { box.innerHTML = `<p>Ngày ${esc(dmVN(q.ngay))}${q.ma_mon ? ' môn ' + esc(q.ma_mon) : ''}: không có buổi học nào khớp để đánh dấu ${TEN}.</p>${daCo}`; return; }
+  box.innerHTML = `<p>Sẽ đánh dấu <b>${TEN}</b> ${r.se_danh_dau.length} buổi:</p><ul class="lich-list">${r.se_danh_dau.map(li).join('')}</ul>${daCo}
+    <form class="lich-card">${q.loai === 'doi' ? `<div class="row2"><label>Giờ mới (HH:MM)<input name="gio_moi" value="${esc(q.gio_moi ?? '')}" placeholder="16:00"></label>
+      <label>Phòng mới (không bắt buộc)<input name="phong_moi" maxlength="80" value="${esc(q.phong_moi ?? '')}"></label></div>` : ''}
+      <label>Lý do${q.loai === 'doi' ? '' : ' (không bắt buộc)'}<input name="ly_do" maxlength="300" value="${esc(q.ly_do)}"></label>
+      <label>Nguồn${r.nguon_do_duoc ? ' (LifeAOS dò thấy)' : ''}<input name="nguon" maxlength="120" value="${esc(r.nguon_do_duoc ?? '')}" placeholder="lời người dùng"></label>
+      <div class="acts"><button class="pri" type="submit">Xác nhận ${TEN}</button><button type="button" data-k="bo">Bỏ</button><span class="lich-out" aria-live="polite"></span></div></form>`;
+  const f = box.querySelector('form'), out = f.querySelector('.lich-out');
+  f.querySelector('[data-k="bo"]').onclick = () => { box.innerHTML = md('Đã bỏ, không ghi gì.'); };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { ...q, ly_do: f.ly_do.value, nguon: f.nguon.value, ...(f.gio_moi ? { gio_moi: f.gio_moi.value.trim(), phong_moi: f.phong_moi.value.trim() } : {}), xac_nhan: true };
+    const [c, r2] = await api('/api/events/lich-nghi', body).catch(() => [0, { msg: 'Không gọi được máy chủ LifeAOS.' }]);
+    if (c !== 200) { out.className = 'lich-out lich-err'; out.textContent = r2.msg || 'Lỗi'; return; }
+    box.innerHTML = md(`Đã ghi **${TEN}** ${r2.buoi.length} buổi (nguồn: ${r2.overrides[0].source}).` +
+      r2.buoi.map((x) => `\n- ${x.title} — ${hmd(x.start)}${x.cancelled ? ' · nghỉ' : ''}${x.place ? ' · ' + x.place.name : ''}`).join('') + '\n\nGỡ được ở “Xem lịch cá nhân”.');
+    persist('ai', `Đã ghi ${TEN} ${q.ma_mon ?? ''} ${q.ngay}`);
+  };
+}
+
+async function hienLichThi(box) {
+  const [c, r] = await api('/api/events/lich-thi').catch(() => [0, {}]);
+  if (c !== 200) { box.innerHTML = md('Không đọc được lịch thi từ máy chủ LifeAOS.'); return; }
+  const a = r.sap_toi.map((x) => `- **${x.ten}** (${x.ma}) · ${String(x.bat_dau).includes('T') ? hmd(x.bat_dau) : dmVN(x.bat_dau) + ' (chưa rõ giờ)'}${x.phong ? ' · ' + x.phong : ''}${x.nguon === 'nhap_tay' ? ' · nhập tay' : ''}`);
+  const b = r.trang_thai.map((x) => `- ${x.name}: ${x.status === 'du_kien' ? 'dự kiến' : 'đã thi'}${x.note ? ' — ' + x.note : ''}`);
+  box.innerHTML = md('**Lịch thi sắp tới**\n' + (a.length ? a.join('\n') : '- Chưa có kỳ thi nào trong dữ liệu.') + (b.length ? '\n\n**Nhập tay: dự kiến / đã thi**\n' + b.join('\n') : '') +
+    '\n\nThêm lịch thi môn chỉ báo miệng (vd quốc phòng) ở tab Thời khoá biểu › Lịch thi nhập tay.');
 }

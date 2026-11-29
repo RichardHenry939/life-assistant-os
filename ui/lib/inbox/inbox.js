@@ -1,22 +1,16 @@
-// Inbox tài liệu: thêm mục chờ từ TÊN + KÍCH THƯỚC tệp, gợi ý thư mục theo luật, người dùng xếp, Hoàn tác. Lõi thuần; id tự đếm (seq) để tất định.
-// Đi tắt: "trùng" chỉ so tên + kích thước (lõi không đọc tệp; bản cũ băm nội dung) — vỏ đọc được tệp thì truyền mã băm vào.
-// Xếp / Hoàn tác chỉ đổi trạng thái, dời tệp thật là việc của vỏ. Luật gợi ý tự đặt; bảng mã môn → thư mục qua `rules`.
-export const MAX_BYTES = 200 * 1024 * 1024; // theo dòng chữ ô thả bản cũ: "Tối đa 200 MB mỗi file"
+export const MAX_BYTES = 200 * 1024 * 1024;
 export const INBOX = '00 Inbox';
-// Từ khoá (đã bỏ dấu, chữ thường) → tên thư mục con. TỰ ĐẶT; chỉ dùng khi thư mục con đó có trong danh sách thư mục.
 export const DEFAULT_KINDS = [
     { words: ['de thi', 'de giua ki', 'de cuoi ki', 'kiem tra', 'giua ki', 'cuoi ki', 'exam'], sub: 'Đề thi - Kiểm tra' },
     { words: ['bai tap', 'lab', 'homework', 'bt'], sub: 'Bài tập' },
     { words: ['slide', 'bai giang', 'chuong', 'lecture', 'bai'], sub: 'Slide bài giảng' },
 ];
 export function emptyState(folders = []) { return { v: 1, seq: 0, folders: [...folders], items: [] }; }
-/** Tên tệp không kèm thư mục (chấp nhận cả \ và /), bỏ khoảng trắng hai đầu. */
 export function baseName(raw) {
     const s = String(raw ?? '').trim();
     const parts = s.split(/[\\/]/);
     return (parts[parts.length - 1] ?? '').trim();
 }
-/** Bỏ dấu tiếng Việt + chữ thường, thay _ - . bằng khoảng trắng (để dò từ khoá). */
 export function fold(s) {
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
         .toLowerCase().replace(/[_\-.]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -34,16 +28,15 @@ export function checkFile(f) {
         return [false, name + ': quá 200 MB.'];
     return [true, { name, size }];
 }
-/** Mã môn đầu tiên trong tên tệp (2–4 chữ cái + 4 chữ số, không dính chữ/số khác), viết hoa; không có thì null. */
 export function courseCode(name) {
     const m = /(?:^|[^A-Za-z0-9])([A-Za-z]{2,4}\d{4})(?![0-9])/.exec(name);
     return m && m[1] ? m[1].toUpperCase() : null;
 }
 function withKind(base, name, folders, kinds) {
     const f = ' ' + fold(name) + ' ';
-    const flat = f.replace(/ /g, ''); // tên viết liền kiểu "BaiTap", "DeThi"
+    const flat = f.replace(/ /g, '');
     const hit = (w) => f.includes(' ' + w + ' ') || (w.length >= 3 && f.includes(' ' + w))
-        || (w.includes(' ') && w.length >= 6 && flat.includes(w.replace(/ /g, ''))); // chỉ từ ghép dài, tránh "bt", "lab" dính giữa chữ
+        || (w.includes(' ') && w.length >= 6 && flat.includes(w.replace(/ /g, '')));
     for (const k of kinds) {
         if (k.words.some(hit)) {
             const sub = base + '\\' + k.sub;
@@ -53,7 +46,6 @@ function withKind(base, name, folders, kinds) {
     }
     return base;
 }
-/** Gợi ý thư mục cho một tên tệp. `current` = thư mục môn đang học lúc tệp tới (vỏ tính từ lịch, truyền vào). */
 export function suggest(name, folders, rules, current) {
     const code = courseCode(name);
     const course = code ? rules.courses.find((c) => c.code.toUpperCase() === code) : undefined;
@@ -66,7 +58,6 @@ export function suggest(name, folders, rules, current) {
     }
     return { folder: null, sure: false, reason: why + '.' };
 }
-/** Thêm các tệp vừa thả / chọn (chỉ TÊN + KÍCH THƯỚC). Chắc → UC tự xếp (Hoàn tác được); chưa chắc → chờ chọn. */
 export function addFiles(st, files, rules, ctx = {}) {
     let seq = st.seq;
     const items = [...st.items];
@@ -84,7 +75,6 @@ export function addFiles(st, files, rules, ctx = {}) {
         const base = { id, name, size, status: 'queued' };
         if (ctx.source)
             base.source = ctx.source;
-        // Đi tắt: trùng = cùng tên + kích thước với một mục còn trong danh sách (xem đầu tệp).
         const same = items.find((x) => x.name === name && x.size === size && x.status !== 'duplicate' && x.status !== 'error');
         let it;
         if (same) {
@@ -113,7 +103,6 @@ export function addFiles(st, files, rules, ctx = {}) {
 function replaceItem(st, it) {
     return { ...st, items: st.items.map((x) => (x.id === it.id ? it : x)) };
 }
-/** Người dùng chọn thư mục cho một mục đang chờ. */
 export function place(st, id, folder) {
     const it = st.items.find((x) => x.id === id);
     if (!it)
@@ -130,7 +119,6 @@ export function place(st, id, folder) {
     const { reason: _r, suggestion: _s, ...rest } = it;
     return [true, replaceItem(st, { ...rest, status: 'placed', placedBy: 'you', relPath: folder + '\\' + it.name, prev })];
 }
-/** Hoàn tác một lần xếp (của UC hoặc của bạn): tệp về 00 Inbox, chờ chọn lại, gợi ý = thư mục vừa rời. */
 export function undo(st, id) {
     const it = st.items.find((x) => x.id === id);
     if (!it)
@@ -148,7 +136,6 @@ export function counts(st) {
     const n = (s) => st.items.filter((x) => x.status === s).length;
     return { total: st.items.length, waiting: n('needs_choice'), placed: n('placed'), duplicate: n('duplicate'), queued: n('queued'), error: n('error') };
 }
-/** Đọc lại trạng thái từ JSON (kho của vỏ). Hỏng / sai phiên bản → null (vỏ dùng mẫu). */
 export function parseState(j) {
     if (!j || typeof j !== 'object')
         return null;

@@ -13,12 +13,9 @@ import org.json.JSONObject;
 
 import java.util.List;
 
-/** Gắn nhãn ảnh TRÊN MÁY bằng ML Kit (mô hình đóng gói sẵn trong APK, không cần mạng / Google Play services).
- *  Chỉ trả tên nhãn + độ tin cậy; ảnh không rời máy. Máy chủ (wake.mjs) mới là bên quyết định đúng / sai. */
 final class Labeler {
     interface Done { void on(String json); }
 
-    // Ngưỡng thấp hơn ngưỡng máy chủ (0.6) để còn hiện "đang thấy gì" cho người dùng chỉnh góc chụp.
     static final float MIN_CONF = 0.5f;
     static final int MAX_LABELS = 10;
     private static ImageLabeler client;
@@ -36,7 +33,6 @@ final class Labeler {
         } catch (Exception e) { d.on(err(String.valueOf(e))); }
     }
 
-    /** Khuôn đúng như wake.mjs kiểm: {labels:[{label, conf}]} (nhãn tiếng Anh của ML Kit, xếp theo độ tin cậy giảm dần). */
     private static String json(List<ImageLabel> list) {
         JSONArray a = new JSONArray();
         try {

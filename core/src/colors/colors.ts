@@ -1,6 +1,3 @@
-// Lớp màu của một thời điểm; thứ tự thắng: xanh biển > vàng > đỏ > tím > trắng. Xanh lá / xám là lớp phủ, không ở đây.
-// Mọi nguồn là dữ liệu nơi gọi truyền vào: lõi không đọc tệp, không gọi mạng, không đọc đồng hồ.
-// Đi tắt (khớp bản cũ): so giờ bằng 'HH:MM' cắt từ ISO, không quy múi — nguồn khác +07:00 phải quy trước; buổi qua 00:00 không xanh sau nửa đêm.
 import { type Day, type HM, dayOfInstant, minToHm, minuteOfDay } from '../time/clock.ts';
 import { instantOf } from '../time/instant.ts';
 import { type MealConfig, type MealName, DEFAULT_MEALS, mealsOf } from '../time/meals.ts';
@@ -8,16 +5,13 @@ import { type HMSpan, type QuietConfig, DEFAULT_QUIET, isNight, label } from '..
 
 export type Color = 'white' | 'blue' | 'yellow' | 'red' | 'purple';
 
-/** Thứ tự thắng, cái đầu thắng; `colorNow` duyệt đúng thứ tự này. */
 export const COLOR_ORDER: readonly Color[] = ['blue', 'yellow', 'red', 'purple', 'white'];
 
 export interface ColorEvent {
   start?: string | null;
   end?: string | null;
-  /** 'Class' | 'Exam' | 'Activity' | ... */
   kind?: string | null;
   title?: string | null;
-  /** Ngoại khoá đã đăng ký; khác `true` = chưa → không tô xanh biển. */
   registered?: boolean | null;
 }
 
@@ -28,17 +22,11 @@ export interface WalkSlot {
 
 export interface ColorInput {
   events: readonly ColorEvent[];
-  /** 'HH:MM' (kết quả `nap.napSpans(...).free`). */
   napFree: readonly HMSpan[];
-  /** Khung chuẩn bị đi học (chống muộn), cặp ISO. */
   prep: readonly (readonly [string, string])[];
-  /** "Ngủ bù tối nay" đang bật thì tới lúc này (ISO), không bật = null. */
   sleepUntil: string | null;
-  /** Khung thể dục hôm nay: `red` = còn thiếu bước. */
   walk: { red: boolean; slot: WalkSlot | null };
-  /** Lượt đi bộ đang mở (điện thoại báo về). */
   walkActive: { start?: string | null } | null;
-  /** Hôm nay là ngày Camp (đổi giờ ăn tối). */
   camp: boolean;
   quiet?: QuietConfig;
   meals?: MealConfig;
@@ -48,10 +36,8 @@ const MEAL_LABEL: Record<MealName, string> = { breakfast: 'ăn sáng', lunch: '�
 
 const hmOf = (s: string): HM => s.slice(11, 16);
 
-/** Ngoại khoá đã đăng ký tô xanh biển như buổi học. */
 const BLUE_KIND: Readonly<Record<string, string>> = { Class: 'học', Exam: 'thi', Activity: 'ngoại khoá' };
 
-/** Lịch có thể chứa cả hoạt động chỉ đang mở đăng ký, nên `Activity` cần cờ `registered: true`. */
 function blueEvent(events: readonly ColorEvent[], today: Day, hm: HM): [Color, string] | null {
   for (const e of events) {
     const st = String(e.start ?? '');
@@ -68,7 +54,6 @@ function blueEvent(events: readonly ColorEvent[], today: Day, hm: HM): [Color, s
   return null;
 }
 
-/** Giống bản cũ: "NGHỈ" phân biệt hoa thường; lượt đi bộ đang mở = đỏ bất kể đã bao lâu. */
 export function colorNow(now: Date, inp: ColorInput): [Color, string] {
   const quiet = inp.quiet ?? DEFAULT_QUIET;
   const today = dayOfInstant(now);

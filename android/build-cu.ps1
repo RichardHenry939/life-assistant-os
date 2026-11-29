@@ -1,7 +1,3 @@
-# Dung APK "UC moi" khong can Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner. Ra ..\dist\uc2-<versionName>.apk.
-# Can: D:\Android\Sdk (android-35, build-tools 35.0.0), JDK 17 o D:\Android\jdk17. Khoa ky keystore\uc2.p12, mat khau o Credential Manager "uc2-apk-keystore".
-# Di tat: khong Gradle nen khong co thu vien ngoai (AndroidX); app chi dung API Android goc + WebView.
-# (27/11, 0.4.0) Ban du phong, KHONG dung cho 0.4.0: javac khong co ML Kit va manifest moi bo package/uses-sdk. Chi dung lai voi nguon 0.3.0 trong .tmp\bak-20261127-mlkit\android (chep de len android\ truoc).
 $ErrorActionPreference = 'Stop'
 $sdk = 'D:\Android\Sdk'; $bt = "$sdk\build-tools\35.0.0"; $jar = "$sdk\platforms\android-35\android.jar"
 $env:JAVA_HOME = 'D:\Android\jdk17'; $env:Path = "$env:JAVA_HOME\bin;$env:Path"
@@ -26,7 +22,6 @@ Push-Location "$out\dex"; & jar uf "$out\unsigned.apk" classes.dex; Pop-Location
 . "$here\cred.ps1"
 $ks = "$here\keystore\uc2.p12"; $target = 'uc2-apk-keystore'
 if (-not (Test-Path $ks)) {
-    # Mat keystore ma Credential con: khong tu tao lai, vi APK ky khoa khac khong cai de len ban da cai.
     if ($null -ne [Uc2.Cred]::Read($target)) { throw "Co Credential $target nhung thieu $ks" }
     $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
     $env:UC2_KS_PASS = [Convert]::ToBase64String($b).TrimEnd('=').Replace('+', '-').Replace('/', '_')

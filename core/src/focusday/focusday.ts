@@ -1,43 +1,30 @@
-// Ngày tập trung. Mọi thời điểm là tham số; lõi không đọc đồng hồ, không đọc tệp.
-// Môn thi nào tính (gói HUST: MI, PH, IT, EE, ET) do bộ lọc `countsExam` quyết.
 import { type Day, type HM, dayOfInstant, hmToMin, minToHm, minuteOfDay } from '../time/clock.ts';
 import { type HMSpan, type QuietConfig, DEFAULT_QUIET, nightEnd, nightStart, spans } from '../time/quiet.ts';
 import { type EndResult, type WalletCtx, type WalletState, endFocus, endHeld, iso } from '../wallet/wallet.ts';
 
-/** Khung học mặc định của ngày tập trung. */
 export const STUDY: readonly HMSpan[] = [
   ['07:30', '11:30'],
   ['14:30', '17:30'],
   ['20:00', '21:30'],
 ];
-/** Khung giải trí mặc định. */
 export const FUN: readonly HMSpan[] = [
   ['17:30', '19:00'],
   ['21:30', '22:00'],
 ];
-/** Đoạn lẻ ngắn hơn chừng này phút bị bỏ. */
 export const MIN_SLICE = 5;
-/** Bấm tay bật ngày tập trung cần còn ít nhất chừng này phút khung học gốc phía trước. */
 export const MIN_LEFT = 10;
-/** Lý do ghi vào phiên khi ngày tập trung chốt phiên. */
 export const CUT = 'hết khung ngày tập trung';
 
-/** Trạng thái ngày tập trung của một ngày. */
 export interface FocusDay {
   date: Day;
   study: HMSpan[];
   fun?: HMSpan[];
-  /** Đã tắt bằng lệnh dừng có lý do (không bật lại trong ngày). */
   off: { at?: string; loai?: string } | null;
   source?: string;
 }
 
 const m = hmToMin;
 
-/**
- * Bớt các đoạn `cuts` khỏi từng khung trong `wins`; bỏ đoạn còn lại ngắn hơn 5 phút
- * (kể cả khung gốc vốn đã ngắn). Đoạn nửa mở [đầu, cuối).
- */
 export function subtract(wins: readonly HMSpan[], cuts: readonly HMSpan[]): HMSpan[] {
   const out: HMSpan[] = [];
   for (const [ws, we] of wins) {
@@ -58,26 +45,15 @@ export function subtract(wins: readonly HMSpan[], cuts: readonly HMSpan[]): HMSp
   return out;
 }
 
-/**
- * Lịch ngày tập trung: khung học và khung giải trí trừ đi mọi đoạn đã có màu (`busy`: học/thi, ngủ trưa còn lại,
- * giờ ăn, ngoại khoá đã đăng ký, chuẩn bị đi học, khung thể dục — bên gọi gom lại) và giờ đêm của ngày.
- */
 export function plan(today: Day, busy: readonly HMSpan[], cfg: QuietConfig = DEFAULT_QUIET): { study: HMSpan[]; fun: HMSpan[] } {
   const cuts = [...busy, ...spans(today, cfg)];
   return { study: subtract(STUDY, cuts), fun: subtract(FUN, cuts) };
 }
 
-/** Giá trị `day` của phiên (bản cũ ghi ngày 'YYYY-MM-DD' của ngày tập trung; phiên thường không có). */
 function dayTag(a: unknown): unknown {
   return a && typeof a === 'object' ? (a as { day?: unknown }).day : undefined;
 }
 
-/**
- * Chạy mỗi phút: phiên của ngày tập trung (có `day`) chỉ được sống trong khung học của ĐÚNG hôm nay, khi ngày tập
- * trung còn bật. Ra khỏi khung / ngày đã tắt / không có ngày tập trung / phiên của hôm khác → chốt tại `now`.
- * Phiên đang bị giữ trong lúc giải trí xét y như vậy. Phiên thường (không có `day`) không đụng.
- * Trả kết quả chốt (khối, thưởng) hoặc null nếu không làm gì.
- */
 export function enforce(st: WalletState, fd: FocusDay | null, ctx: WalletCtx): EndResult | null {
   const today = dayOfInstant(ctx.now);
   const hm = minuteOfDay(ctx.now);
@@ -124,7 +100,6 @@ export interface EligibleInput {
   exams: readonly FdExam[];
   extracurricular: { items?: readonly FdExtraItem[] } | null;
   focusDay: FocusDay | null;
-  /** Môn thi nào tính là "có thi" (gói trường quyết). Mặc định: mọi môn. */
   countsExam?: (e: FdExam) => boolean;
 }
 
@@ -132,12 +107,6 @@ const REGISTERED = 'Đã đăng ký';
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 const onDay = (s: unknown, d: Day): boolean => typeof s === 'string' && s.slice(0, 10) === d;
 
-/**
- * Có được bấm tay bật ngày tập trung lúc `now` không → [được, lý do nếu không].
- * Thứ tự kiểm: giờ thức → hôm nay đã là / đã dừng ngày tập trung → có buổi học → có thi → có ngoại khoá đã đăng ký
- * → còn khung học phía trước. Thứ tự giữa các lớp chưa có ví dụ chồng nhau (trừ "buổi học" trước "thi") là giả định.
- * "Còn khung học" = tổng phút khung GỐC còn lại từ `now` ≥ MIN_LEFT (bản cũ chỉ cần còn 1 phút).
- */
 export function eligible(x: EligibleInput): [boolean, string] {
   const cfg = x.quiet ?? DEFAULT_QUIET;
   const today = dayOfInstant(x.now);

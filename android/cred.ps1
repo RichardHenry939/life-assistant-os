@@ -1,4 +1,3 @@
-# Doc / ghi muc Generic trong Windows Credential Manager bang CredReadW / CredWriteW (khong qua cmdkey, khong in mat khau).
 Add-Type -Namespace Uc2 -Name Cred -MemberDefinition @'
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
 public struct CREDENTIAL {

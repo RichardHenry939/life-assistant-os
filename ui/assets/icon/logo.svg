@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <rect width="256" height="256" rx="58" fill="#16203a"/>
   <g fill="none" stroke-width="34" stroke-linecap="butt">
-    <!-- vòng 24 giờ: ngủ (vàng) – học (xanh biển) – ăn (tím) – tập trung (xanh lá) -->
     <path d="M128 46 A82 82 0 0 1 199 87" stroke="#f6c945"/>
     <path d="M203 95 A82 82 0 0 1 182 190" stroke="#2f6fe0"/>
     <path d="M174 196 A82 82 0 0 1 122 210" stroke="#a35fd6"/>

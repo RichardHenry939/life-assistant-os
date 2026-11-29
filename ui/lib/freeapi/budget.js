@@ -1,6 +1,3 @@
-// Ngân sách / giới hạn tần suất cho tầng API miễn phí và tra web; thuần, giờ là tham số `nowMs`, không biết khoá.
-// Khác gate cũ (cố ý): thêm trần theo phút tại máy; không chuyển sang LM Studio; kỳ là chuỗi do vỏ đưa (Gemini: ngày giờ Thái Bình Dương) nên lõi không tính múi giờ mùa hè.
-// Đi tắt: số trong DEFAULT_* là ước, chưa đối chiếu trang Rate limits hiện tại của nhà cung cấp.
 export const GEMINI_BUDGET = {
     perPeriod: { 'gemini-3.5-flash': 250, 'gemini-3.5-flash-lite': 1000 },
     defaultPerPeriod: 200,
@@ -12,7 +9,6 @@ export const GEMINI_BUDGET = {
     unknownPriority: 3,
     fallback: { 'gemini-3.5-flash': 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite': 'gemini-3.5-flash' },
 };
-/** Tra web: một "model" là nhà cung cấp; kỳ = tháng. */
 export const SEARCH_BUDGET = {
     perPeriod: { brave: 1000 },
     defaultPerPeriod: 500,
@@ -29,7 +25,6 @@ const blank = () => ({ requests: 0, errors: 0, promptTokens: 0, outputTokens: 0,
 export function freshUsage(period) {
     return { period, models: {} };
 }
-/** Dữ liệu đọc từ kho có thể hỏng / cũ: chuẩn hoá, sang kỳ mới thì về 0. */
 export function normalize(u, period) {
     if (!u || typeof u !== 'object' || u.period !== period)
         return freshUsage(period);
@@ -56,7 +51,6 @@ export function normalize(u, period) {
 const get = (u, m) => u.models[m] ?? blank();
 const lim = (t, m, d) => t[m] ?? d;
 export const priorityOf = (cfg, caller) => cfg.priority[caller] ?? cfg.unknownPriority;
-/** Lý do một model không gọi được lúc này (null = gọi được). */
 function blocked(u, cfg, m, prio, nowMs) {
     const x = get(u, m);
     if (x.exhausted)
@@ -75,7 +69,6 @@ function blocked(u, cfg, m, prio, nowMs) {
         return { reason: `${m} đã ${pm} request trong 1 phút`, retry: Math.max(1, Math.min(...win) + MINUTE - nowMs) };
     return null;
 }
-/** Chọn model gọi được: model xin trước, rồi model dự phòng (một bậc). */
 export function decide(u, cfg, model, caller, nowMs) {
     const prio = priorityOf(cfg, caller);
     const reasons = [];
@@ -92,7 +85,6 @@ export function decide(u, cfg, model, caller, nowMs) {
     return { ok: false, reason: reasons.join('; '), retryAfterMs: retry };
 }
 const clone = (u) => ({ period: u.period, models: Object.fromEntries(Object.entries(u.models).map(([k, v]) => [k, { ...v, recent: [...v.recent] }])) });
-/** Ghi một lời gọi ĐÃ GỬI đi (thành công hay lỗi đều tính vào trần — nhà cung cấp cũng tính). Trả bản mới. */
 export function record(u, model, nowMs, r) {
     const n = clone(u);
     const x = n.models[model] ?? blank();
@@ -105,7 +97,6 @@ export function record(u, model, nowMs, r) {
     n.models[model] = x;
     return n;
 }
-/** Lời gọi bị hoãn tại máy (không gửi đi). */
 export function recordDeferred(u, model) {
     const n = clone(u);
     const x = n.models[model] ?? blank();
@@ -113,7 +104,6 @@ export function recordDeferred(u, model) {
     n.models[model] = x;
     return n;
 }
-/** Nhà cung cấp trả 429. `kind: 'period'` = hết quota ngày/tháng; `'minute'` = quá tần suất, nghỉ `retryMs` (mặc định 60 s). */
 export function rateLimited(u, model, nowMs, kind, retryMs = MINUTE) {
     const n = clone(u);
     const x = n.models[model] ?? blank();
@@ -124,7 +114,6 @@ export function rateLimited(u, model, nowMs, kind, retryMs = MINUTE) {
     n.models[model] = x;
     return n;
 }
-/** Tóm tắt cho giao diện / API trạng thái (không có khoá, không có nội dung). */
 export function summary(u, cfg, nowMs, models = []) {
     const names = [...new Set([...models, ...Object.keys(u.models)])];
     return names.map((m) => {

@@ -1,17 +1,14 @@
-// Đồng hồ lai (HLC) cho sổ đồng bộ: nhãn = thời gian thực (ms) + bộ đếm + mã máy, để biết thay đổi nào sau
-// mà không tin đồng hồ thực một mình. Giờ hiện tại luôn truyền vào.
 
 export interface Hlc {
-  readonly wall: number; // ms kể từ 1970, số nguyên >= 0
-  readonly count: number; // số nguyên >= 0
-  readonly device: string; // mã máy, không chứa ':'
+  readonly wall: number;
+  readonly count: number;
+  readonly device: string;
 }
 
-const WALL_WIDTH = 15; // đủ tới năm ~33658
+const WALL_WIDTH = 15;
 const COUNT_WIDTH = 6;
 export const MAX_COUNT = 10 ** COUNT_WIDTH - 1;
 
-/** Nhãn rỗng: nhỏ hơn mọi nhãn thật. */
 export function zero(device: string): Hlc {
   return { wall: 0, count: 0, device };
 }
@@ -23,7 +20,6 @@ export function compare(a: Hlc, b: Hlc): number {
   return a.device < b.device ? -1 : 1;
 }
 
-/** Chuỗi sắp xếp được theo thứ tự từ điển, trùng thứ tự với compare(). */
 export function encode(h: Hlc): string {
   if (!Number.isInteger(h.wall) || h.wall < 0) throw new RangeError(`hlc.wall không hợp lệ: ${h.wall}`);
   if (!Number.isInteger(h.count) || h.count < 0 || h.count > MAX_COUNT) {
@@ -42,7 +38,6 @@ export function decode(s: string): Hlc {
   return h;
 }
 
-/** Nhãn cho một thay đổi mới trên máy này. `now` = giờ máy (ms), truyền vào. */
 export function tick(prev: Hlc, now: number): Hlc {
   const wall = Math.max(prev.wall, Math.floor(now));
   const count = wall === prev.wall ? prev.count + 1 : 0;
@@ -50,7 +45,6 @@ export function tick(prev: Hlc, now: number): Hlc {
   return { wall, count, device: prev.device };
 }
 
-/** Cập nhật đồng hồ máy này khi nhận một nhãn từ máy khác. */
 export function receive(prev: Hlc, remote: Hlc, now: number): Hlc {
   const n = Math.floor(now);
   const wall = Math.max(prev.wall, remote.wall, n);
@@ -63,7 +57,6 @@ export function receive(prev: Hlc, remote: Hlc, now: number): Hlc {
   return { wall, count, device: prev.device };
 }
 
-/** Đồng hồ máy lệch máy chủ quá 2 phút lúc đồng bộ → báo người dùng, gắn `clock_suspect`. */
 export const CLOCK_SKEW_LIMIT_MS = 2 * 60 * 1000;
 
 export function clockSuspect(deviceNow: number, serverNow: number): boolean {

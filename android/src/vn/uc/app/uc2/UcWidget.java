@@ -25,8 +25,6 @@ import java.util.Calendar;
 import java.util.Iterator;
 import java.util.TimeZone;
 
-/** Widget 4x2: trái = đồng hồ 24 giờ (mặt + kim giờ là ảnh vẽ lại ~15 phút; kim phút/giây là AnalogClock chạy thật),
- *  phải = giờ + tình trạng máy chủ UC mới + các việc nền (dòng cuối nhường cho buổi học / thi kế tiếp hôm nay). */
 public class UcWidget extends AppWidgetProvider {
     static final String REFRESH = "vn.uc.app.uc2.REFRESH";
     private static final TimeZone VN = TimeZone.getTimeZone("Asia/Ho_Chi_Minh");
@@ -46,7 +44,6 @@ public class UcWidget extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    /** Báo thức RTC không đánh thức máy: màn tắt thì chờ tới lúc mở máy. */
     private static void schedule(Context c, boolean on) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am == null) return;
@@ -59,7 +56,7 @@ public class UcWidget extends AppWidgetProvider {
         final PendingResult pr = goAsync();
         new Thread(() -> {
             try {
-                if (fetch) { Store.get(c, "/api/health"); Store.get(c, "/api/data/scheduler"); Store.get(c, "/api/phone/classes"); Store.get(c, "/api/phone/lock"); }
+                if (fetch && Store.hasToken(c)) { Local.sync(c, System.currentTimeMillis()); Store.get(c, "/api/phone/lock"); }
                 AppWidgetManager.getInstance(c).updateAppWidget(new ComponentName(c, UcWidget.class), views(c));
             } finally { pr.finish(); }
         }).start();
@@ -93,31 +90,23 @@ public class UcWidget extends AppWidgetProvider {
         for (int id : lines) v.setTextViewText(id, "");
         v.setTextViewText(R.id.next, "");
         try {
-            String hj = Store.cached(c, "/api/health");
-            if (hj.isEmpty()) throw new Exception("trong");
-            JSONObject h = new JSONObject(hj);
-            String st = h.optString("status");
+            Db d = Db.of(c);
+            long t = System.currentTimeMillis();
+            String day = WakeRule.dayOf(t), hmNow = WakeRule.hmOf(t);
+            java.util.List<?> lich = d.rows("lich"), viec = d.rows("viec");
+            int n = Today.count(lich, viec, day, hmNow);
             SpannableStringBuilder s = new SpannableStringBuilder();
-            span(s, "Máy chủ " + statusText(st), c.getColor("tot".equals(st) ? R.color.green : "hong".equals(st) ? R.color.red : R.color.amber), true);
-            span(s, " · " + h.optDouble("mem_mb", 0) + " MB", 0, false);
-            v.setTextViewText(R.id.sum, s);
-            JSONObject jobs = new JSONObject(Store.cached(c, "/api/data/scheduler").isEmpty() ? "{}" : Store.cached(c, "/api/data/scheduler")).optJSONObject("jobs");
-            int k = 0;
+            span(s, "Việc hôm nay" + (n > 0 ? " (" + n + ")" : ""), c.getColor(R.color.ink), true);
             String lk = lockText(lock(c));
-            if (!lk.isEmpty()) { SpannableStringBuilder b = new SpannableStringBuilder(); span(b, lk, c.getColor(R.color.amber), true); v.setTextViewText(lines[k++], b); }
-            for (Iterator<String> it = jobs == null ? null : jobs.keys(); it != null && it.hasNext() && k < lines.length; k++) {
-                String name = it.next(); JSONObject j = jobs.getJSONObject(name);
-                SpannableStringBuilder b = new SpannableStringBuilder();
-                span(b, (j.optBoolean("lastOk", true) ? "✓ " : "✗ "), c.getColor(j.optBoolean("lastOk", true) ? R.color.green : R.color.red), true);
-                span(b, name.replace('_', ' ') + (j.optString("nextAt").isEmpty() ? "" : " · tới " + hm(j.optString("nextAt"))), 0, false);
-                v.setTextViewText(lines[k], b);
-            }
-            String nx = nextToday(c, now);
-            if (!nx.isEmpty()) v.setTextViewText(R.id.l3, nx);
-            v.setTextViewText(R.id.next, "Cập nhật " + hm(h.optString("at")));
+            if (!lk.isEmpty()) span(s, " · " + lk, c.getColor(R.color.amber), true);
+            v.setTextViewText(R.id.sum, s);
+            java.util.List<String> ls = Today.lines(lich, viec, day, hmNow, lines.length);
+            for (int k = 0; k < ls.size() && k < lines.length; k++) v.setTextViewText(lines[k], ls.get(k));
+            String sy = d.meta("dong_bo_luc");
+            v.setTextViewText(R.id.next, sy == null ? (Store.hasToken(c) ? "Chưa đồng bộ với máy tính" : "Mở app LifeAOS để nối máy tính") : "Đồng bộ " + sy.substring(11, 16) + (sy.startsWith(day) ? "" : " " + sy.substring(8, 10) + "/" + sy.substring(5, 7)));
             v.setTextViewText(R.id.upd, "↻");
         } catch (Exception e) {
-            v.setTextViewText(R.id.l1, Store.hasToken(c) ? "Chưa tải được tình trạng máy chủ." : "Mở app LifeAOS để nhập địa chỉ + mã thiết bị.");
+            v.setTextViewText(R.id.l1, "Chưa đọc được dữ liệu trên máy.");
             v.setTextViewText(R.id.sum, ""); v.setTextViewText(R.id.upd, "↻");
         }
         v.setImageViewBitmap(R.id.clock, clock(c, now));
@@ -131,7 +120,6 @@ public class UcWidget extends AppWidgetProvider {
         try { String s = Store.cached(c, "/api/phone/lock"); return s.isEmpty() ? null : new JSONObject(s); } catch (Exception e) { return null; }
     }
 
-    /** Mức khoá dự kiến theo lịch UC (máy chủ không xác nhận từ bộ khoá) -> một dòng; "" khi mặc định / chưa có. */
     static String lockText(JSONObject l) {
         if (l == null) return "";
         String ly = l.optString("ly_do"), muc = l.optString("muc");
@@ -146,24 +134,18 @@ public class UcWidget extends AppWidgetProvider {
 
     private static final java.util.regex.Pattern ISO_HM = java.util.regex.Pattern.compile("^(\\d{4}-\\d{2}-\\d{2})T(\\d{2}):(\\d{2})");
 
-    /** Khoảng [giờ bắt đầu, giờ kết thúc, 1 = thi] trong hôm nay, từ bản lưu cuối /api/phone/classes (giờ GMT+7 trong chuỗi). */
     static java.util.List<float[]> todaySpans(Context c, Calendar now) {
         java.util.List<float[]> out = new java.util.ArrayList<>();
         String day = String.format(java.util.Locale.US, "%04d-%02d-%02d", now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH));
         try {
-            JSONObject j = new JSONObject(Store.cached(c, "/api/phone/classes"));
-            String[][] keys = {{"buoi", "bat_dau", "ket_thuc"}, {"thi", "start", "end"}};
-            for (int kind = 0; kind < 2; kind++) {
-                org.json.JSONArray a = j.optJSONArray(keys[kind][0]);
-                for (int i = 0; a != null && i < a.length(); i++) {
-                    JSONObject o = a.getJSONObject(i);
-                    java.util.regex.Matcher s = ISO_HM.matcher(o.optString(keys[kind][1])), e = ISO_HM.matcher(o.optString(keys[kind][2]));
-                    if (!s.find() || !day.equals(s.group(1))) continue;
-                    float h0 = Integer.parseInt(s.group(2)) + Integer.parseInt(s.group(3)) / 60f;
-                    float h1 = e.find() && day.equals(e.group(1)) ? Integer.parseInt(e.group(2)) + Integer.parseInt(e.group(3)) / 60f : h0 + 1.5f;
-                    // buổi học chưa xác minh tuần (tuan_xac_minh=false) = loại 2: vẽ mờ, không tính "Học kế tiếp"
-                    out.add(new float[]{h0, Math.min(24f, h1), kind == 0 && o.has("tuan_xac_minh") && !o.optBoolean("tuan_xac_minh", true) ? 2 : kind});
-                }
+            for (Object r : Db.of(c).rows("lich")) {
+                java.util.Map<String, Object> o = SyncRule.obj(r); if (o == null) continue;
+                java.util.regex.Matcher s = ISO_HM.matcher(String.valueOf(o.get("bat_dau"))), e = ISO_HM.matcher(String.valueOf(o.get("ket_thuc")));
+                if (!s.find() || !day.equals(s.group(1))) continue;
+                float h0 = Integer.parseInt(s.group(2)) + Integer.parseInt(s.group(3)) / 60f;
+                float h1 = e.find() && day.equals(e.group(1)) ? Integer.parseInt(e.group(2)) + Integer.parseInt(e.group(3)) / 60f : h0 + 1.5f;
+                boolean thi = "thi".equals(o.get("loai"));
+                out.add(new float[]{h0, Math.min(24f, h1), thi ? 1 : Boolean.FALSE.equals(o.get("xac_minh")) ? 2 : 0});
             }
         } catch (Exception ignored) { }
         return out;
@@ -177,10 +159,8 @@ public class UcWidget extends AppWidgetProvider {
         return String.format(java.util.Locale.US, "%s %02d:%02d", best[2] == 1 ? "Thi" : "Học", m / 60, m % 60);
     }
 
-    // ---- đồng hồ 24 giờ: cùng lớp + màu với widget desktop (khung 200x200 nhân 1.5) ----
     private static final float K = 1.5f, C = 100 * K;
-    // Đi tắt: giờ ngủ cố định 22–06; khi UC mới có API giờ khoá đêm thì lấy từ máy chủ.
-    private static final float SLEEP = 22f, WAKE = 6f;
+    private static final float WAKE = 6f;
 
     private static void sector(Canvas cv, float h0, float h1, int argb) {
         if (h0 < 0 || h1 - h0 < .02f) return;
@@ -197,16 +177,17 @@ public class UcWidget extends AppWidgetProvider {
         Bitmap bm = Bitmap.createBitmap((int) (2 * C), (int) (2 * C), Bitmap.Config.ARGB_8888);
         Canvas cv = new Canvas(bm);
         float nowH = now.get(Calendar.HOUR_OF_DAY) + now.get(Calendar.MINUTE) / 60f;
+        float SLEEP = 22f;
+        try { SLEEP = hhmm(WakeRule.bedtimeOf(WakeRule.dayOf(System.currentTimeMillis()), Local.bedHm(Db.of(c), WakeRule.dayOf(System.currentTimeMillis())))); } catch (Exception ignored) { }
+        if (SLEEP < 18) SLEEP = 22f;
         Paint face = new Paint(Paint.ANTI_ALIAS_FLAG);
         face.setColor(dark ? a(.9, 0x1A2333) : a(.72, 0xFFFFFF)); cv.drawCircle(C, C, 96 * K, face);
         face.setStyle(Paint.Style.STROKE); face.setStrokeWidth(2.5f * K); face.setColor(ink); cv.drawCircle(C, C, 96 * K, face);
-        // thứ tự lớp = luật tranh chấp: xám (đã trôi) < tím ăn < vàng ngủ
         if (nowH > WAKE) sector(cv, WAKE, Math.min(nowH, SLEEP), a(.62, 0x2F343B));
         boolean weekend = now.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY || now.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY;
         float[][] meals = {{6.5f, weekend ? 8f : 7.5f}, {12, 13}, {19, 20}};
         for (float[] m : meals) sector(cv, m[0], m[1], a(.6, 0x8E44AD));
         sector(cv, SLEEP, 24, a(.55, 0xF6C945)); sector(cv, 0, WAKE, a(.55, 0xF6C945));
-        // khoá tối 3 bậc + ngủ trưa từ /api/phone/lock: bậc tập trung xanh lá, bậc ngủ trưa + ngủ trưa vàng (bậc 3 = đêm, đã vẽ)
         JSONObject l = lock(c);
         if (l != null) {
             JSONObject kt = l.optJSONObject("khoa_toi");
@@ -219,7 +200,6 @@ public class UcWidget extends AppWidgetProvider {
                 if (p != null && p.length() == 2) sector(cv, hhmm(p.optString(0)), hhmm(p.optString(1)), a(.55, 0xF6C945));
             }
         }
-        // học (xanh biển) đè vàng; thi (đỏ) trên cùng
         for (float[] s : todaySpans(c, now)) sector(cv, s[0], s[1], s[2] == 1 ? a(.7, 0xCF3434) : s[2] == 2 ? a(.22, 0x2D55C8) : a(.62, 0x2D55C8));
         Paint tk = new Paint(Paint.ANTI_ALIAS_FLAG);
         for (int i = 0; i < 96; i++) {

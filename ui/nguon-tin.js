@@ -1,6 +1,3 @@
-// Trợ lý › Nguồn tin: danh sách tên miền | chủ đề UC đọc, trạng thái phiên, thêm (+) / bỏ / đăng nhập lại, sửa tại ô (bật, chu kỳ, trang chủ; PATCH + Hoàn tác); dưới là luồng thông báo gộp.
-// Bố cục mượn trang Ngoại khoá (ul.xrows, span.xst). Dữ liệu: GET/POST/DELETE /api/nguon-tin, POST /api/nguon-tin/dang-nhap-lai,
-// luồng ở GET /api/data/thong-bao. Panel + nút mục con dựng bằng JS (như models.js) để index.html chỉ thêm một thẻ script.
 import { show } from './nav.js';
 
 const $ = (id) => document.getElementById(id);

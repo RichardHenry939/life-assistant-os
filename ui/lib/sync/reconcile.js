@@ -1,9 +1,7 @@
-// Phần gộp phải tính lại SAU khi hợp sổ: phiên tập trung chồng giờ giữa hai máy, dòng ví thừa bị revoke,
-// số dư = tổng sổ cái, phiên đang chạy ở máy khác. Hàm thuần của SyncState đã gộp: cùng sổ thì cùng kết quả.
 import { applyOp, liveRows } from "./merge.js";
 import { instantOf } from "../time/instant.js";
 function ms(iso) {
-    const t = instantOf(iso); // chỉ đọc chuỗi, không đọc đồng hồ hệ thống; thiếu múi giờ → TzError
+    const t = instantOf(iso);
     if (Number.isNaN(t))
         throw new RangeError(`thời điểm không hợp lệ: ${iso}`);
     return t;
@@ -22,7 +20,6 @@ function asLedger(id, d) {
         device: String(d['device']),
     };
 }
-/** Tổng thời lượng (ms) phần giao của [s, e) với hợp các khoảng `kept` (đã sắp, không chồng). */
 function overlapMs(s, e, kept) {
     let total = 0;
     for (const [a, b] of kept) {
@@ -45,9 +42,6 @@ function addInterval(kept, s, e) {
     }
     return out;
 }
-/** Hai máy cùng bấm tập trung lúc mất mạng: cả hai thành phiên; phiên bắt đầu trước giữ,
- *  phiên sau bị cắt phần chồng. Hoà giờ bắt đầu → id nhỏ hơn coi là trước.
- *  Đi tắt: phần cắt trừ thẳng vào `focus_min`; chưa xét quãng nghỉ / tạm dừng trong phần chồng (cần tính lại từ `pauses`). */
 export function cutOverlaps(sessions, blocksOf) {
     const focus = sessions
         .filter((s) => s.type === 'focus')
@@ -69,9 +63,6 @@ export function cutOverlaps(sessions, blocksOf) {
     return sessions.map((s) => cutById.get(s.id) ?? s);
 }
 const FOCUS_ROW = /^f:(.+):(\d+)$/;
-/** Dòng revoke suy ra khi gộp: dòng sổ `f:<session>:<k>` với k > số khối còn lại.
- *  Mã revoke xác định `r:<ref>` → hai máy suy ra cùng một dòng, không thu hồi đôi.
- *  Dòng đã ghi vào sổ (`writeRevokes`) thì không suy ra lại. */
 export function derivedRevokes(sessions, ledger) {
     const blocks = new Map(sessions.map((s) => [s.id, s]));
     const revoked = new Set(ledger.filter((r) => r.kind === 'revoke' && r.ref !== null).map((r) => r.ref));
@@ -97,23 +88,11 @@ export function derivedRevokes(sessions, ledger) {
     }
     return out.sort((x, y) => (x.id < y.id ? -1 : 1));
 }
-/**
- * Trần chống tràn sổ: mỗi lần ghi dòng thu hồi chỉ ghi tối đa chừng này dòng; phần còn lại vẫn được `walletView` suy ra
- * và ghi ở lần gộp sau. 200: một phiên tối đa 480 phút = 16 khối, nên đủ cho hơn 12 phiên bị cắt trọn một lần gộp.
- */
 export const REVOKE_WRITE_MAX = 200;
-/**
- * KHÁC đặc tả gốc: sau khi gộp, GHI các dòng thu hồi suy ra vào sổ (bảng `ledger`, chỉ thêm) thay vì chỉ suy ra lúc xem.
- * Mã `r:<dòng bị thu hồi>` và nội dung xác định (`at` = giờ bắt đầu phiên bị cắt, `device = 'merge'`) nên hai máy cùng ghi
- * ra CÙNG một dòng; `balance` tính mỗi dòng bị trỏ một lần nên không trừ đôi.
- * An toàn khi ghi sớm: thêm phiên chỉ làm phần chồng TĂNG → số khối còn lại chỉ giảm → dòng đã ghi không bao giờ sai.
- * Ghi tối đa `max` dòng, theo thứ tự id. Áp luôn vào `state` và trả các dòng sổ mới để gửi đi.
- */
 export function writeRevokes(state, blocksOf, makeOp, max = REVOKE_WRITE_MAX) {
     const sessions = cutOverlaps(liveRows(state, 'sessions').map((r) => asSession(r.id, r.data)), blocksOf);
     const base = liveRows(state, 'ledger').map((r) => asLedger(r.id, r.data));
     const out = [];
-    // derivedRevokes đã bỏ dòng có revoke trong sổ (kể cả dòng ghi ở lần trước) → gọi lại không ghi đôi.
     for (const r of derivedRevokes(sessions, base)) {
         if (out.length >= max)
             break;
@@ -123,7 +102,6 @@ export function writeRevokes(state, blocksOf, makeOp, max = REVOKE_WRITE_MAX) {
     }
     return out;
 }
-/** Phút có dấu của một dòng sổ (không tính revoke). */
 export function signedMin(r) {
     if (r.kind === 'focus' || r.kind === 'deadline')
         return r.min;
@@ -131,8 +109,6 @@ export function signedMin(r) {
         return -r.min;
     return 0;
 }
-/** Số dư = tổng sổ cái. Revoke trừ đúng giá trị dòng nó trỏ tới, mỗi dòng bị trỏ chỉ tính một lần;
- *  revoke trỏ tới dòng không có (chưa đồng bộ tới) thì chưa tính. Số dư được phép âm. */
 export function balance(ledger) {
     const byId = new Map(ledger.map((r) => [r.id, r]));
     const done = new Set();
@@ -150,7 +126,6 @@ export function balance(ledger) {
     }
     return sum;
 }
-/** Số dư âm thì không mở giải trí mới (cửa giải trí đầy đủ là wallet.fun_gate). */
 export function funBlockedByBalance(bal) {
     return bal < 0;
 }
@@ -160,14 +135,11 @@ export function walletView(state, blocksOf) {
     const ledger = [...base, ...derivedRevokes(sessions, base)].sort((x, y) => (x.id < y.id ? -1 : 1));
     return { sessions, ledger, balance: balance(ledger) };
 }
-/** Máy khác đang có phiên chạy (bảng `session_state`, mỗi máy một dòng). */
 export function otherActiveDevices(state, myDevice) {
     return liveRows(state, 'session_state')
         .filter((r) => r.id !== myDevice && r.data['active'] !== null && r.data['active'] !== undefined)
         .map((r) => r.id);
 }
-/** Còn kết nối thì không cho bắt đầu phiên thứ hai khi máy kia đang tập trung; mất kết nối thì cho
- *  (rồi gộp bằng cutOverlaps). */
 export function mayStartFocus(state, myDevice, connected) {
     return !connected || otherActiveDevices(state, myDevice).length === 0;
 }

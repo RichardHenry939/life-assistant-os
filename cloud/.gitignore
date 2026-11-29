@@ -1,5 +1,0 @@
-# khoá và URL bí mật: không bao giờ vào git
-functions/.env
-.agent.env
-.connector-url.txt
-.firebase/

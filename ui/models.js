@@ -1,6 +1,3 @@
-// Mục con "Mô hình AI" của nhóm Trợ lý: lõi ui/lib/models (ước RAM, slot, trần ngày/đêm, tryAssign); trạng thái thật từ GET /api/models, không máy chủ thì về SAMPLE_CATALOG.
-// Đi tắt: chưa có nút nạp / gỡ; gắn nhiệm vụ lưu localStorage 'ucm-models-assign-v1'; khung đêm mặc định 22:00–06:00 (chưa nối cài đặt giờ ngủ).
-// Nút mục con chèn vào #dd-help bằng JS (không sửa khối agent:chat), click gắn ở đây vì nav.js đã chạy trước.
 import { show } from './nav.js';
 import * as M from './lib/models/index.js';
 
@@ -8,11 +5,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const gb = (x) => x.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' GB';
 let C = M.SAMPLE_CATALOG;
-let live = null;   // phản hồi /api/models khi có
+let live = null;
 const KEY = 'ucm-models-assign-v1';
 const D_WAIT = 'Đang chờ dữ liệu';
 
-// ---- mục con trong thả xuống "Trợ lý" (trước "Giới thiệu") ----
 (() => {
   const dd = $('dd-help');
   if (!dd || $('t-models')) return;
@@ -40,7 +36,7 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(assign)); } 
 
 const now = new Date();
 let view = M.frameAt(now.getHours() * 60 + now.getMinutes(), M.NIGHT_DEFAULT.start, M.NIGHT_DEFAULT.end);
-const msg = {};   // lỗi gần nhất theo nhiệm vụ
+const msg = {};
 
 function taskCard(t) {
   const shared = M.TASKS.filter((x) => x !== t && assign[x] && assign[x] === assign[t]).map((x) => M.TASK_LABEL[x]);
@@ -104,7 +100,7 @@ function render() {
   document.querySelectorAll('#m-view button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === view)));
   $('m-tasks').querySelectorAll('select').forEach((s) => s.onchange = () => {
     const t = s.dataset.t, r = M.tryAssign(C, assign, t, s.value || null);
-    if (r.ok) { assign = r.next; delete msg[t]; save(); } else msg[t] = r.reason;   // vượt trần: giữ lựa chọn cũ, báo ngay
+    if (r.ok) { assign = r.next; delete msg[t]; save(); } else msg[t] = r.reason;
     render();
   });
 }
@@ -112,7 +108,6 @@ function render() {
 $('m-view')?.addEventListener('click', (e) => { const f = e.target.closest('button')?.dataset.f; if (f) { view = f; render(); } });
 $('m-reset')?.addEventListener('click', () => { assign = { ...M.DEFAULT_ASSIGNMENT }; for (const k in msg) delete msg[k]; save(); render(); });
 if ($('p-models')) render();
-// Trạng thái thật từ máy chủ (nếu có). Đi tắt: đọc một lần khi mở trang, không tự làm mới.
 (async () => {
   try {
     const r = await fetch('/api/models', { cache: 'no-store' });
@@ -120,7 +115,7 @@ if ($('p-models')) render();
     const j = await r.json();
     if (!Array.isArray(j.catalog) || !j.catalog.length) throw new Error('rong');
     live = j; C = j.catalog;
-    for (const t of M.TASKS) if (assign[t] && !M.find(C, assign[t])) assign[t] = null;   // mô hình không còn trong kho
+    for (const t of M.TASKS) if (assign[t] && !M.find(C, assign[t])) assign[t] = null;
   } catch { live = null; }
   if ($('p-models')) render();
 })();
