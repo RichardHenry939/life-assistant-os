@@ -25,7 +25,7 @@ Mã nguồn dùng **[PolyForm Noncommercial 1.0.0](LICENSE)**: dùng cá nhân, 
 
 Tên *LifeAOS*, *Life Assistant OS*, *University Copilot*, *UC* và logo thuộc về tác giả; giấy phép không cấp quyền dùng chúng.
 
-Thư viện bên thứ ba: `fflate` (MIT), `pdfjs-dist` (Apache-2.0); font Bricolage Grotesque và Be Vietnam Pro (SIL OFL 1.1). Bản đồ khuôn viên: dữ liệu © OpenStreetMap contributors (ODbL).
+Thư viện bên thứ ba: `fflate` (MIT), `pdfjs-dist` (Apache-2.0); font Bricolage Grotesque và Be Vietnam Pro (SIL OFL 1.1).
 
 ## Quyền riêng tư
 
